@@ -177,6 +177,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "Open via archive.ph" in the reader's side menu.
 
 ### Fixed
+- Reading progress no longer floods the server with requests. Positions
+  for articles that were deleted on the server (404/410 or another
+  permanent 4xx) are dropped instead of being re-sent every second while
+  reading. While scrolling, the position goes to the server at most every
+  15 seconds and only when it changed; closing the article or leaving the
+  app still sends it right away. Failed pushes wait 1 s, 2 s, 4 s … up to
+  5 minutes, a position is given up after 10 server errors, and only a real
+  reconnect (not every Wi-Fi/cellular handover) triggers a retry.
 - Share extension: no white card unfolds behind the dimmed background any
   more when it opens; the app behind it stays visible under the dimming.
 - Share extension: it asked for the server, username and app password
