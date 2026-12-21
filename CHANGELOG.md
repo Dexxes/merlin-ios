@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Read aloud no longer breaks off in the middle of an article. The player
+  stopped at the length the audio file had when it was opened; it now reopens
+  the file and carries on. A download that fails is reported instead of ending
+  silently, and a phone call or unplugged headphones pause the playback.
+
 ### Added
 - Quote card: selecting text in an article shows a glass "Quote card"
   button next to the highlight toolbar. Tapping it lets colorless frosted

@@ -16,15 +16,17 @@ import NaturalLanguage
 ///   Datei. AVPlayer liest die Datei sequenziell und spielt ab, während der
 ///   Download im Hintergrund weiterläuft.
 ///
-///   Für typische Artikel ist der Download 5-10× schneller als die Wiedergabe,
-///   sodass der Puffer nie erschöpft wird. Ein Stall-Timer sorgt als Fallback
-///   dafür, dass AVPlayer nach einem kurzen Wartestall weiter spielt.
+///   AVPlayer liest die Länge der Datei beim Öffnen ein und hört am damaligen
+///   Ende auf, auch wenn die Datei inzwischen gewachsen oder der Download längst
+///   fertig ist. Deshalb merkt sich der Service, mit wie vielen Bytes das
+///   aktuelle AVPlayerItem geöffnet wurde, und öffnet die Datei an dieser Stelle
+///   neu, solange seitdem Bytes dazugekommen sind.
 ///
 /// Ablauf:
-///   start() → URLSession.bytes(for:) → 64-KB-Blöcke in Temp-Datei →
-///   nach 256 KB: AVPlayer(url: tempFile).play() →
-///   downloadIsDone = true → stallTimer invalidieren →
-///   AVPlayerItemDidPlayToEndTime → hasContent = false
+///   start() → URLSession.bytes(for:) → 8-KB-Blöcke in Temp-Datei →
+///   nach 64 KB: AVPlayer(url: tempFile).play() →
+///   AVPlayerItemDidPlayToEndTime → handleItemEnd(): nachladen, auf Daten
+///   warten oder beenden
 @MainActor
 final class PiperAudioService: NSObject, ObservableObject {
 
@@ -52,11 +54,22 @@ final class PiperAudioService: NSObject, ObservableObject {
     private var playerItem:          AVPlayerItem?
     private var timeObserver:        Any?
     private var endObserver:         Any?
+    private var sessionObservers:    [NSObjectProtocol] = []
     private var stallTimer:          Timer?
     private var tempFileURL:         URL?
     private var downloadWorkTask:    Task<Void, Never>?
     private var downloadIsDone:      Bool = false
     private var isRefreshing:        Bool = false
+    /// Bisher in die Temp-Datei geschriebene Bytes.
+    private var receivedBytes:       Int64 = 0
+    /// Stand von receivedBytes, als das aktuelle AVPlayerItem geöffnet wurde.
+    private var itemBytes:           Int64 = 0
+    /// Das aktuelle Item ist am Ende, es fehlen aber noch Daten zum Nachladen.
+    private var isWaitingForData:    Bool = false
+    /// Aufeinanderfolgende Timer-Takte, in denen der Player ungewollt stand.
+    private var pausedTicks:         Int = 0
+    /// Mindestzuwachs (≈ 4 s Audio), bevor während des Downloads neu geöffnet wird.
+    private let reloadThreshold:     Int64 = 32_768
 
     /// 64 KB ≈ 8 Sekunden Puffer vor Abspielbeginn (bei 64 kbps).
     /// Der Piper-Server synthetisiert ca. 5–10× Echtzeit, d.h. der Download
@@ -96,16 +109,18 @@ final class PiperAudioService: NSObject, ObservableObject {
         guard isPlaying else { return }
         player?.pause()
         stallTimer?.invalidate()
+        stallTimer = nil
         isPlaying = false
         isPaused  = true
     }
 
     func resume() {
         guard isPaused else { return }
+        try? AVAudioSession.sharedInstance().setActive(true)
         player?.play()
-        if !downloadIsDone { startStallTimer() }
         isPlaying = true
         isPaused  = false
+        startStallTimer()
     }
 
     func stop() {
@@ -150,6 +165,9 @@ final class PiperAudioService: NSObject, ObservableObject {
             endObserver = nil
         }
 
+        sessionObservers.forEach { NotificationCenter.default.removeObserver($0) }
+        sessionObservers = []
+
         player?.pause()
         player     = nil
         playerItem = nil
@@ -166,6 +184,10 @@ final class PiperAudioService: NSObject, ObservableObject {
         downloadProgress = 0
         downloadIsDone   = false
         isRefreshing     = false
+        receivedBytes    = 0
+        itemBytes        = 0
+        isWaitingForData = false
+        pausedTicks      = 0
         loadingStep      = ""
     }
 
@@ -290,6 +312,11 @@ final class PiperAudioService: NSObject, ObservableObject {
 
                 if buf.count >= 8_192 {
                     flush()
+                    let written = totalReceived
+                    await MainActor.run {
+                        guard !Task.isCancelled else { return }
+                        self.receivedBytes = written
+                    }
 
                     // Beim ersten Chunk: Schritt "Audio wird generiert" anzeigen
                     if !firstChunkReceived {
@@ -321,7 +348,12 @@ final class PiperAudioService: NSObject, ObservableObject {
                 }
             }
         } catch {
-            // Netzwerkfehler oder Task-Abbruch – mit vorhandenen Daten weitermachen
+            // Netzwerkfehler oder Task-Abbruch – mit vorhandenen Daten weitermachen,
+            // den Abbruch aber im Panel anzeigen statt ihn als Ende auszugeben.
+            if !Task.isCancelled {
+                let message = String(format: L("tts.error.download"), error.localizedDescription)
+                await MainActor.run { self.errorMessage = message }
+            }
         }
 
         flush()
@@ -330,10 +362,9 @@ final class PiperAudioService: NSObject, ObservableObject {
         guard !Task.isCancelled else { return }
 
         await MainActor.run {
+            self.receivedBytes    = totalReceived
             self.downloadIsDone   = true
             self.downloadProgress = 1.0
-            self.stallTimer?.invalidate()
-            self.stallTimer = nil
             // Exakte Dauer aus tatsächlich empfangenen Bytes: 64 kbps → 8 Bytes/ms
             self.totalDuration = Double(totalReceived) / 8.0
 
@@ -341,6 +372,7 @@ final class PiperAudioService: NSObject, ObservableObject {
             if !playbackStarted && totalReceived > 0 {
                 self.beginPlayback(url: tempURL)
             }
+            if totalReceived == 0 { self.isLoading = false }
         }
     }
 
@@ -363,48 +395,82 @@ final class PiperAudioService: NSObject, ObservableObject {
             }
         }
 
-        // Ende der Wiedergabe
+        itemBytes = receivedBytes
+        observeEnd(of: item)
+        observeAudioSession()
+
+        isLoading = false
+        isPlaying = true
+        avp.play()
+        startStallTimer()
+    }
+
+    private func observeEnd(of item: AVPlayerItem) {
+        if let obs = endObserver {
+            NotificationCenter.default.removeObserver(obs)
+        }
         // queue: .main → assumeIsolated
         endObserver = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemDidPlayToEndTime,
             object: item,
             queue:  .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                if self.downloadIsDone {
-                    // Download fertig + Wiedergabe fertig → Panel schließen
-                    self.isPlaying  = false
-                    self.isPaused   = false
-                    self.hasContent = false
-                } else if !self.isRefreshing {
-                    // AVPlayer hat das zum Startzeitpunkt bekannte Dateiende
-                    // erreicht, der Download läuft aber noch. AVPlayerItem neu
-                    // erstellen damit AVPlayer die gewachsene Datei neu einliest
-                    // und ab der aktuellen Position fortsetzt.
-                    // isRefreshing-Guard: verhindert kaskadierende Aufrufe falls
-                    // AVPlayerItemDidPlayToEndTime mehrfach hintereinander feuert.
-                    self.refreshPlayerItem(resumeAt: self.elapsed)
-                }
-            }
+            MainActor.assumeIsolated { self?.handleItemEnd() }
         }
+    }
 
-        isLoading = false
-        isPlaying = true
-        avp.play()
+    /// Anruf, Wecker, Kopfhörer abgezogen: in den Pausenzustand wechseln, damit
+    /// der Stall-Timer die Wiedergabe nicht von sich aus wieder anwirft.
+    private func observeAudioSession() {
+        let center = NotificationCenter.default
+        sessionObservers.append(center.addObserver(
+            forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            guard raw == AVAudioSession.InterruptionType.began.rawValue else { return }
+            MainActor.assumeIsolated { self?.pause() }
+        })
+        sessionObservers.append(center.addObserver(
+            forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+            guard raw == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
+            MainActor.assumeIsolated { self?.pause() }
+        })
+    }
 
-        // Stall-Recovery: Wenn AVPlayer auf weitere Bytes wartet, periodisch
-        // .play() aufrufen damit er die neu geschriebenen Bytes aufgreift.
-        if !downloadIsDone {
-            startStallTimer()
+    /// Das aktuelle Item ist durchgelaufen. Das heißt nur dann „fertig“, wenn die
+    /// Datei seit dem Öffnen nicht mehr gewachsen ist und der Download beendet ist.
+    private func handleItemEnd() {
+        guard isPlaying, !isRefreshing else { return }
+        let newBytes = receivedBytes - itemBytes
+
+        if newBytes >= reloadThreshold || (downloadIsDone && newBytes > 0) {
+            refreshPlayerItem()
+        } else if downloadIsDone {
+            finishPlayback()
+        } else {
+            isWaitingForData = true   // der Stall-Timer versucht es erneut
+        }
+    }
+
+    private func finishPlayback() {
+        if errorMessage == nil {
+            stop()
+        } else {
+            // Download war abgebrochen: Panel mit Fehlermeldung stehen lassen.
+            stallTimer?.invalidate()
+            stallTimer = nil
+            isPlaying  = false
+            isPaused   = false
         }
     }
 
     // MARK: – Nachladen bei wachsender Datei
 
     /// Erstellt das AVPlayerItem neu, damit AVPlayer die seit dem letzten
-    /// beginPlayback()-Aufruf neu geschriebenen Bytes sieht, und setzt die
-    /// Wiedergabe nahtlos ab `ms` (Millisekunden) fort.
+    /// Öffnen neu geschriebenen Bytes sieht, und setzt die Wiedergabe nahtlos
+    /// an der aktuellen Position fort.
     ///
     /// Warum replaceCurrentItem statt play()?
     ///   AVPlayer liest die Dateigröße beim Öffnen ein und behandelt die
@@ -412,17 +478,15 @@ final class PiperAudioService: NSObject, ObservableObject {
     ///   startet die Wiedergabe nicht neu — der Player glaubt, er sei am Ende.
     ///   replaceCurrentItem zwingt AVPlayer, die Datei mit der aktuellen Größe
     ///   neu zu öffnen und die zwischenzeitlich geschriebenen Bytes zu sehen.
-    private func refreshPlayerItem(resumeAt ms: Double) {
-        // Doppelter Schutz gegen Race Conditions:
-        // 1. isRefreshing: verhindert parallele Aufrufe falls AVPlayerItemDidPlayToEndTime
-        //    mehrfach feuert bevor der Seek abgeschlossen ist (häufig wenn der Download
-        //    gerade endet und das neue Item sofort wieder das Ende erreicht).
-        // 2. downloadIsDone: falls der Download im Moment zwischen dem Feuern des
-        //    endObserver-Callbacks und diesem Aufruf abgeschlossen wurde.
-        guard !isRefreshing, !downloadIsDone else { return }
+    private func refreshPlayerItem() {
+        // Verhindert parallele Aufrufe, falls AVPlayerItemDidPlayToEndTime
+        // mehrfach feuert bevor der Seek abgeschlossen ist.
+        guard !isRefreshing else { return }
         guard let url = tempFileURL, let avp = player else { return }
 
-        isRefreshing = true
+        isRefreshing     = true
+        isWaitingForData = false
+        pausedTicks      = 0
 
         // Exakte Wiedergabeposition VOR replaceCurrentItem sichern.
         // Nach replaceCurrentItem setzt AVPlayer currentTime() auf 0 zurück —
@@ -432,34 +496,12 @@ final class PiperAudioService: NSObject, ObservableObject {
         let captured   = avp.currentTime()
         let resumeTime = captured.isNumeric
             ? captured
-            : CMTime(seconds: max(0, ms / 1000), preferredTimescale: 600)
-
-        // Alten End-Observer entfernen — er ist an das alte Item gebunden
-        if let obs = endObserver {
-            NotificationCenter.default.removeObserver(obs)
-            endObserver = nil
-        }
+            : CMTime(seconds: max(0, elapsed / 1000), preferredTimescale: 600)
 
         let newItem = AVPlayerItem(url: url)
         playerItem  = newItem
-
-        // End-Observer auf das neue Item registrieren
-        endObserver = NotificationCenter.default.addObserver(
-            forName: .AVPlayerItemDidPlayToEndTime,
-            object: newItem,
-            queue:  .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                if self.downloadIsDone {
-                    self.isPlaying  = false
-                    self.isPaused   = false
-                    self.hasContent = false
-                } else if !self.isRefreshing {
-                    self.refreshPlayerItem(resumeAt: self.elapsed)
-                }
-            }
-        }
+        itemBytes   = receivedBytes
+        observeEnd(of: newItem)
 
         avp.replaceCurrentItem(with: newItem)
 
@@ -505,35 +547,41 @@ final class PiperAudioService: NSObject, ObservableObject {
         }
     }
 
-    /// Alle 2 Sekunden prüfen ob AVPlayer pausiert ist obwohl wir spielen wollen.
-    /// Passiert wenn AVPlayer die Grenze der bisher heruntergeladenen Bytes erreicht.
+    /// Läuft während der gesamten Wiedergabe, auch nach Ende des Downloads: Alle
+    /// 2 Sekunden prüfen, ob der Player steht, obwohl wir spielen wollen.
     private func startStallTimer() {
         stallTimer?.invalidate()
+        pausedTicks = 0
         // Timer feuert immer auf dem Main Runloop → assumeIsolated.
         // 'timer'-Parameter wird auf '_' gesetzt, da Timer kein Sendable ist
         // und nicht in die assumeIsolated-Closure übergeben werden darf.
         // Invalidierung läuft stattdessen über self.stallTimer.
         stallTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
+            MainActor.assumeIsolated { self?.checkStall() }
+        }
+    }
 
-                // Timer nicht mehr nötig sobald Download fertig
-                if self.downloadIsDone {
-                    self.stallTimer?.invalidate()
-                    self.stallTimer = nil
-                    return
-                }
+    private func checkStall() {
+        guard isPlaying, !isRefreshing, let p = player else { return }
 
-                // Wenn wir spielen wollen, AVPlayer aber pausiert → resume
-                if self.isPlaying,
-                   let p = self.player,
-                   p.timeControlStatus == .paused {
-                    let posMs = Int(self.elapsed)
-                    let bufMs = Int((self.totalDuration ?? 0))
-                    print("[PiperAudio] Stall bei \(posMs) ms (Buffer bis \(bufMs) ms) – play() erneut")
-                    p.play()
-                }
-            }
+        if isWaitingForData {
+            handleItemEnd()
+            return
+        }
+
+        guard p.timeControlStatus == .paused else {
+            pausedTicks = 0
+            return
+        }
+
+        pausedTicks += 1
+        // Steht der Player auch nach erneutem play() noch (oder ist das Item
+        // fehlgeschlagen) und gibt es neue Daten, die Datei neu öffnen.
+        if (pausedTicks > 1 || playerItem?.status == .failed), receivedBytes > itemBytes {
+            refreshPlayerItem()
+        } else {
+            print("[PiperAudio] Stall bei \(Int(elapsed)) ms – play() erneut")
+            p.play()
         }
     }
 }
