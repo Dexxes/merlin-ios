@@ -177,6 +177,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "Open via archive.ph" in the reader's side menu.
 
 ### Fixed
+- Audio articles: the caption below the cover is no longer set in capitals.
 - Instagram embeds are shown at their full height instead of being cut off.
 - Reading progress no longer floods the server with requests. Positions
   for articles that were deleted on the server (404/410 or another
