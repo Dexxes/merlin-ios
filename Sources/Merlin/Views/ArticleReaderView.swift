@@ -5311,10 +5311,14 @@ struct ArticleReaderView: View {
           <style>
             *, *::before, *::after { box-sizing: border-box; max-width: 100%; }
             html, body { overflow-x: hidden; }
-            img, video, iframe, embed, object, svg {
+            img, video, embed, object, svg {
               max-width: 100% !important;
               height: auto;
             }
+            /* Kein height:auto für iframes: Instagrams embed.js meldet die Höhe
+               über das height-Attribut, das die Regel sonst überschriebe
+               (iframe bliebe bei 150px). */
+            iframe { max-width: 100% !important; }
             table {
               max-width: 100% !important;
               display: block;
