@@ -74,7 +74,6 @@ struct AudioPlayerCard: View {
                 Text(caption)
                     .font(.system(size: 11, weight: .bold, design: design))
                     .tracking(1.0)
-                    .textCase(.uppercase)
                     .foregroundStyle(onAccent)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
