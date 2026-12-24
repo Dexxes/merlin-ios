@@ -1,0 +1,221 @@
+import SwiftUI
+import UIKit
+
+// MARK: – Schwebende Bedienelemente der Kartenansicht
+//
+// In der Kartenansicht gibt es keine Navigationsleiste mehr. Stattdessen
+// schweben oben links der Tag-Filter, oben rechts Suche und „+“ und unten
+// mittig eine Leiste aus Medienart-Picker (Text/Video/Audio/Dateien) und
+// Kategorie-Menü (Weiterlesen/Ungelesen/Favoriten/Archiv). Alles blendet beim
+// Runterscrollen aus und beim Hochscrollen wieder ein (ArticleListView).
+
+/// Bildschirmrahmen des schwebenden „+“-Knopfs für den Tour-Schritt
+/// „plusButton“: Der Knopf liegt nicht mehr in der Navigationsleiste, die
+/// UIKit-Suche der Tour findet ihn dort also nicht.
+@MainActor
+enum LiveTourAnchors {
+    static var plusButton: CGRect?
+}
+
+// MARK: – Glas-Hintergründe
+
+/// Liquid Glass ab iOS 26, darunter Material mit Schatten und Haarlinie.
+struct FloatingGlass<S: Shape>: ViewModifier {
+    let shape: S
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular.interactive(), in: shape)
+        } else {
+            content
+                .background(.regularMaterial, in: shape)
+                .overlay(shape.stroke(Color.primary.opacity(0.08), lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.15), radius: 10, y: 3)
+        }
+    }
+}
+
+extension View {
+    func floatingGlassCircle() -> some View { modifier(FloatingGlass(shape: Circle())) }
+    func floatingGlassCapsule() -> some View { modifier(FloatingGlass(shape: Capsule())) }
+}
+
+// MARK: – Untere Leiste: Medienart + Kategorie
+
+struct CardViewBottomBar: View {
+    let viewModel: ArticlesViewModel
+
+    private var groups: [ContentGroup] {
+        CredentialsStore.shared.supportsNextcloudOnlyFeatures
+            ? [.pages, .videos, .audio, .files]
+            : [.pages, .videos, .audio]
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            HStack(spacing: 2) {
+                ForEach(groups, id: \.self) { group in
+                    groupButton(group)
+                }
+            }
+
+            Rectangle()
+                .fill(Color.secondary.opacity(0.35))
+                .frame(width: 0.5, height: 26)
+                .padding(.horizontal, 4)
+
+            categoryMenu
+        }
+        .padding(3)
+        .floatingGlassCapsule()
+    }
+
+    // MARK: Medienart
+
+    private func groupButton(_ group: ContentGroup) -> some View {
+        // In der Tag-Ansicht zählt die Medienart nicht (der Tag zeigt alles),
+        // daher ist dann keine hervorgehoben.
+        let isActive = viewModel.selectedTagId == nil && viewModel.selectedFilter.group == group
+        return Button {
+            select(group)
+        } label: {
+            Image(systemName: group.pickerSymbol)
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(isActive ? Color.white : Color.primary)
+                .frame(width: 40, height: 40)
+                .background {
+                    if isActive { Circle().fill(Color.accentColor) }
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(group.pickerLabel)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+    }
+
+    /// Wechselt die Medienart und behält die Unteransicht (z. B. Ungelesen);
+    /// gibt es sie dort nicht (Dateien haben kein „Weiter…“), dann Ungelesen.
+    private func select(_ group: ContentGroup) {
+        guard viewModel.selectedTagId != nil || viewModel.selectedFilter.group != group else { return }
+        let kind = viewModel.selectedFilter.kind
+        let candidates = ArticleFilter.allCases.filter { $0.group == group }
+        guard let target = candidates.first(where: { $0.kind == kind })
+                ?? candidates.first(where: { $0.kind == .unread }) else { return }
+        apply(target)
+    }
+
+    // MARK: Kategorie
+
+    private var categoryMenu: some View {
+        Menu {
+            ForEach(ArticleFilter.allCases.filter { $0.group == viewModel.selectedFilter.group }) { filter in
+                let isSelected = viewModel.selectedTagId == nil && viewModel.selectedFilter == filter
+                Button {
+                    apply(filter)
+                } label: {
+                    Label(filterLabel(filter), systemImage: isSelected ? "checkmark" : filter.systemImage)
+                }
+            }
+            if viewModel.selectedTagId != nil {
+                Divider()
+                Button {
+                    Task { await viewModel.selectTag(nil) }
+                } label: {
+                    Label(L("navigationMenu.clearTagFilter"), systemImage: "xmark.circle")
+                }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                if let url = Bundle.module.url(forResource: "merlin-logo", withExtension: "png"),
+                   let uiImage = UIImage(contentsOfFile: url.path) {
+                    Image(uiImage: uiImage)
+                        .resizable()
+                        .interpolation(.none)
+                        .frame(width: 24, height: 24)
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                }
+                if let tagName = viewModel.selectedTagName {
+                    Label(tagName, systemImage: "tag.fill")
+                        .font(.headline)
+                        .lineLimit(1)
+                } else {
+                    Text(viewModel.selectedFilter.label)
+                        .font(.headline)
+                        .lineLimit(1)
+                }
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .foregroundStyle(.primary)
+            .padding(.leading, 6)
+            .padding(.trailing, 12)
+            .frame(height: 40)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func apply(_ filter: ArticleFilter) {
+        // Wie filterSection im Seitenmenü (ListFlyoutModifier).
+        viewModel.selectedTagId = nil
+        viewModel.selectedFilter = filter
+        Task { await viewModel.load() }
+    }
+
+    private func filterLabel(_ filter: ArticleFilter) -> String {
+        // Wie ListFlyoutModifier.filterLabel: „Weiter…“ hat keine Server-Zählung.
+        let group = viewModel.counts[filter.group]
+        let count: Int
+        switch filter.kind {
+        case .unread:    count = group.unread
+        case .favorites: count = group.favorites
+        case .archive:   count = group.archived
+        case .continue:  return filter.label
+        }
+        return String(format: L("navigationMenu.filterWithCount"), filter.label, count)
+    }
+}
+
+private extension ContentGroup {
+    var pickerSymbol: String {
+        switch self {
+        case .pages:  return "doc.text"
+        case .videos: return "play.rectangle"
+        case .audio:  return "headphones"
+        case .files:  return "folder"
+        }
+    }
+
+    var pickerLabel: String {
+        switch self {
+        case .pages:  return L("navigationMenu.tab.text")
+        case .videos: return L("navigationMenu.tab.video")
+        case .audio:  return L("navigationMenu.tab.audio")
+        case .files:  return L("navigationMenu.tab.files")
+        }
+    }
+}
+
+// MARK: – Suchfeld nur in der Listenansicht
+
+/// `.searchable` nur für die Listenansicht; die Kartenansicht hat ihr eigenes,
+/// ausklappbares Suchfeld hinter der Lupe.
+struct ListOnlySearchable: ViewModifier {
+    let isEnabled: Bool
+    @Binding var text: String
+    let prompt: String
+
+    func body(content: Content) -> some View {
+        if isEnabled {
+            // placement: .always – siehe Kommentar in ArticleListView.
+            content.searchable(
+                text: $text,
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: Text(prompt)
+            )
+        } else {
+            content
+        }
+    }
+}

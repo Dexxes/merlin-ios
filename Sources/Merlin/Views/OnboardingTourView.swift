@@ -1029,6 +1029,11 @@ struct OnboardingTourView: View {
     @State private var debugNavViews: [(type: String, frame: CGRect)] = []
 
     private func refreshPlusButton() {
+        // Kartenansicht: „+“ schwebt als Glas-Knopf und meldet seinen Rahmen selbst.
+        if isCardView, let frame = LiveTourAnchors.plusButton {
+            plusButtonFrame = frame
+            return
+        }
         guard let window = UIApplication.shared.connectedScenes
             .compactMap({ $0 as? UIWindowScene })
             .first?.windows.first(where: { $0.isKeyWindow })

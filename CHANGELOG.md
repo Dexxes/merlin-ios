@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Card view without a navigation bar: the tag filter (top left), search
+  and "+" (top right) float as glass buttons over the cards. The
+  magnifying glass opens a search field in their place, the X closes it
+  and clears the search. At the bottom center a glass bar combines a
+  picker for Text, Video, Audio and Files with the current view
+  (e.g. "Unread"), which opens a menu of the views for that media type.
+  All floating controls hide while scrolling down and come back when
+  scrolling up. The list view keeps its navigation bar and search bar.
 - Quote card: selecting text in an article shows a glass "Quote card"
   button next to the highlight toolbar. Tapping it lets colorless frosted
   glass cover the reader and the selected text glides to the
