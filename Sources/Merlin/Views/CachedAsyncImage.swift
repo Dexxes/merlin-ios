@@ -58,3 +58,23 @@ struct CachedAsyncImage<Content: View, Placeholder: View>: View {
         return UIImage(data: data)
     }
 }
+
+extension View {
+    /// Macht ein schwarzes Logo auf transparentem Grund im dunklen Design weiß.
+    func invertedInDarkMode(_ active: Bool) -> some View {
+        modifier(InvertInDarkMode(active: active))
+    }
+}
+
+private struct InvertInDarkMode: ViewModifier {
+    let active: Bool
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        if active && colorScheme == .dark {
+            content.colorInvert()
+        } else {
+            content
+        }
+    }
+}

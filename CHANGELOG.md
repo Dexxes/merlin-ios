@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- The TikTok logo used as lead image and thumbnail is white instead of black in
+  dark mode.
 - Read aloud no longer breaks off in the middle of an article. The player
   stopped at the length the audio file had when it was opened; it now reopens
   the file and carries on. A download that fails is reported instead of ending
