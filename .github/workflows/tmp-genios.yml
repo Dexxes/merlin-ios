@@ -12,4 +12,6 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
-      - run: xcodebuild -scheme Merlin -destination 'generic/platform=iOS Simulator' build | grep -E 'error:|warning: .*Genios|BUILD' ; test ${PIPESTATUS[0]} -eq 0
+      - run: |
+          set -o pipefail
+          xcodebuild -scheme Merlin -destination 'generic/platform=iOS Simulator' build | grep -E 'error:|BUILD'
