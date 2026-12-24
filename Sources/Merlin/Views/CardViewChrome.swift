@@ -75,6 +75,50 @@ struct CardViewBottomBar: View {
     }
 
     var body: some View {
+        VStack(spacing: 8) {
+            // Gewählter Tag als eigene Kapsel über der Leiste, damit die
+            // Leiste selbst nicht zu voll wird.
+            if let tagName = viewModel.selectedTagName {
+                tagChip(tagName)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+            bar
+        }
+        .animation(.easeInOut(duration: 0.2), value: viewModel.selectedTagId)
+    }
+
+    private func tagChip(_ name: String) -> some View {
+        HStack(spacing: 0) {
+            Button(action: onTags) {
+                HStack(spacing: 6) {
+                    Image(systemName: "tag.fill")
+                        .foregroundStyle(accent)
+                    Text(name)
+                        .lineLimit(1)
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
+                .padding(.leading, 14)
+                .padding(.trailing, 6)
+                .frame(height: 36)
+                .contentShape(Capsule())
+            }
+            Button {
+                Task { await viewModel.selectTag(nil) }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 34, height: 36)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(L("navigationMenu.clearTagFilter"))
+        }
+        .buttonStyle(.plain)
+        .floatingGlassCapsule()
+    }
+
+    private var bar: some View {
         HStack(spacing: 0) {
             HStack(spacing: 2) {
                 ForEach(groups, id: \.self) { group in
@@ -164,15 +208,12 @@ struct CardViewBottomBar: View {
             }
         } label: {
             HStack(spacing: 6) {
-                if let tagName = viewModel.selectedTagName {
-                    Label(tagName, systemImage: "tag.fill")
-                        .font(.headline)
-                        .lineLimit(1)
-                } else {
-                    Text(viewModel.selectedFilter.label)
-                        .font(.headline)
-                        .lineLimit(1)
-                }
+                // In der Tag-Ansicht gilt die Unteransicht nicht (der Tag zeigt
+                // alles, siehe Kapsel darüber), daher abgeblendet.
+                Text(viewModel.selectedFilter.label)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .opacity(viewModel.selectedTagId != nil ? 0.45 : 1)
                 Image(systemName: "chevron.down")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.secondary)
