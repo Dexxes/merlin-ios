@@ -77,8 +77,6 @@
 "articleReader.appearance.fontSize" = "Font size";
 "articleReader.appearance.lineSpacing" = "Line spacing";
 "articleReader.appearance.paperTexture" = "Paper texture";
-"articleReader.appearance.handsFree" = "Hands-free reading";
-"articleReader.appearance.handsFreeFooter" = "Shows a button in the bottom bar that scrolls the article by itself.";
 "articleReader.appearance.quoteMode" = "Quote card";
 "articleReader.appearance.quoteModeFooter" = "Selecting text shows a \"Quote card\" button: it puts the text on its own on glass, ready to save or share as an image.";
 "articleReader.quote.open" = "Quote card";
@@ -228,6 +226,13 @@
 "articleReader.sideMenu.share" = "Share…";
 "articleReader.sideMenu.startReadAloud" = "Read Aloud";
 "articleReader.sideMenu.stopReadAloud" = "Stop Reading Aloud";
+"articleReader.topMenu.actions" = "Article actions";
+"articleReader.topMenu.appearance" = "Appearance";
+"articleReader.topMenu.copyOriginalLink" = "Copy original link";
+"articleReader.topMenu.shareReadingView" = "Share reading view via link";
+"articleReader.topMenu.favorite" = "Add to favorites";
+"articleReader.topMenu.showComments" = "Show comments";
+"articleReader.topMenu.showCommentsCount" = "Show comments (%lld)";
 "articleReader.supportBox.both" = "Consider taking out a %@ or making a %@.";
 "articleReader.supportBox.donateLabel" = "donation";
 "articleReader.supportBox.donateOnly" = "Consider making a %@.";
@@ -313,7 +318,7 @@
 "onboarding.buttons.skip" = "Skip Tour";
 "onboarding.buttons.getStarted" = "Get Started";
 "onboarding.bottomBar.title" = "Bottom Bar";
-"onboarding.bottomBar.body" = "At the bottom you'll find Back, Archive, and Share. The scroll starts hands-free reading: the article scrolls by itself, and the slider sets the speed. In landscape, everything sits in the round button in the bottom-right corner.";
+"onboarding.bottomBar.body" = "At the bottom you'll find Back, Archive, Share, and under “…” all article actions, including hands-free reading: the article scrolls by itself, and the slider sets the speed. In landscape, everything sits in the round button in the bottom-right corner.";
 "onboarding.demo.leftFlyout.archive" = "Archive (47)";
 "onboarding.demo.leftFlyout.cardView" = "Card View";
 "onboarding.demo.leftFlyout.favorites" = "Favorites (3)";
@@ -341,7 +346,7 @@
 "onboarding.step1.title" = "Welcome to Merlin!";
 "onboarding.step10.body" = "Set a reminder so you don't forget to read an article. Find all reminders in the navigation menu.";
 "onboarding.step10.title" = "Reminders";
-"onboarding.step11.body" = "Found broken formatting? Report the article so we can fix that.";
+"onboarding.step11.bodyShare" = "Found broken formatting? Tap Share at the bottom and report the article so we can fix that.";
 "onboarding.step11.title" = "Report Articles";
 "onboarding.step12.body" = "Select text while reading: the bar at the edge of the screen highlights it in one of five colors or lets you comment on it. Tap a highlight to change its color or length. Highlights are synced with your account.";
 "onboarding.step12.title" = "Highlights";
@@ -355,7 +360,7 @@
 "onboarding.step4.title" = "Switch View";
 "onboarding.step6.body" = "Swipe right on any article to quickly share it with friends or send it to another app.";
 "onboarding.step6.title" = "Share Articles";
-"onboarding.step7.body" = "Swipe from the right edge while reading to share, find in the article, edit tags, set reminders, and more.";
+"onboarding.step7.body" = "Under “…” in the dock: add to favorites, find in the article, read aloud, read hands-free, edit tags, set reminders, and more.";
 "onboarding.step7.title" = "Reader Menu";
 "onboarding.step8.body" = "Customize font, size, theme, paper texture, and line spacing to match your reading preference. Besides the presets, you can pick any installed font.";
 "onboarding.step8.title" = "Appearance";

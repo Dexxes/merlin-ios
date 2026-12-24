@@ -945,64 +945,29 @@ private let merlinDebugJS: String = #"""
 })();
 """#
 
-// MARK: – Liquid-Glass-Hintergrund für bottomBar + Piper-Panel
+// MARK: – Schwebende Glas-Kapsel für bottomBar, Freihand-Leiste und Vorlese-Player
 //
-// Ab iOS 26 ersetzt echtes Glass-Material die bisherige Flat-Color-Fläche.
-// `glassEffectUnion` mit gemeinsamer ID verschmilzt beide Bars (sofern beide
-// sichtbar sind) im umgebenden `GlassEffectContainer` zu einer einzigen Form –
-// genau das "Apple Maps Zoom-Buttons"-Muster für vertikal gestapelte Controls.
-// Unterhalb von iOS 26 bleibt exakt die bisherige Optik (readerBgColor +
-// Trennlinie) erhalten, damit die App weiterhin ab iOS 18 läuft.
-// Mit `tint` wird das Glas in dieser Farbe getönt (z. B. Akzentfarbe des Users);
-// unterhalb von iOS 26 dient sie dann als Flächenfarbe.
+// Ab iOS 26 echtes Liquid Glass, darunter eine deckende Kapsel mit Schatten
+// (die App läuft ab iOS 18). Jede Leiste ist eine eigene Form, sie
+// verschmelzen nicht miteinander.
 private struct ReaderBarGlassBackground: ViewModifier {
-    let topSeparator:   Bool
-    let unionID:        String
-    let namespace:      Namespace.ID
-    let bgColor:        Color
-    let separatorColor: Color
-    let tint:           Color?
+    /// Färbt das Glas (Akzentfarbe des Users); unter iOS 26 die Flächenfarbe.
+    let tint: Color
 
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            content
-                .glassEffect(glass, in: Rectangle())
-                .glassEffectUnion(id: unionID, namespace: namespace)
+            content.glassEffect(.regular.tint(tint.opacity(0.45)).interactive(), in: Capsule())
         } else {
             content
-                .background {
-                    (tint ?? bgColor).opacity(0.97)
-                        .overlay(alignment: .top) {
-                            if topSeparator { separatorColor.frame(height: 0.5) }
-                        }
-                }
+                .background(tint.opacity(0.97), in: Capsule())
+                .shadow(color: .black.opacity(0.2), radius: 12, y: 4)
         }
-    }
-
-    @available(iOS 26.0, *)
-    private var glass: Glass {
-        // Volle Deckkraft würde das Glas komplett einfärben und die
-        // Transparenz schlucken – daher nur teilweise tönen.
-        if let tint { return .regular.tint(tint.opacity(0.45)).interactive() }
-        return .regular.interactive()
     }
 }
 
 private extension View {
-    /// Wendet auf iOS 26 echtes Liquid Glass an (vereint via `unionID` mit
-    /// anderen Bars im selben `GlassEffectContainer`); darunter die bisherige
-    /// Flat-Color-Optik.
-    func readerBarGlassBackground(
-        topSeparator: Bool = true,
-        unionID: String,
-        namespace: Namespace.ID,
-        bgColor: Color,
-        separatorColor: Color,
-        tint: Color? = nil
-    ) -> some View {
-        modifier(ReaderBarGlassBackground(
-            topSeparator: topSeparator, unionID: unionID, namespace: namespace,
-            bgColor: bgColor, separatorColor: separatorColor, tint: tint))
+    func readerBarGlassBackground(tint: Color) -> some View {
+        modifier(ReaderBarGlassBackground(tint: tint))
     }
 }
 
@@ -2156,6 +2121,14 @@ private struct ScrollPositionRestorer: UIViewRepresentable {
 }
 
 
+// MARK: – Aufgeschobener Aufbau (siehe `ArticleReaderView.deferred`)
+
+private struct DeferredView<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View { content() }
+}
+
 // MARK: – Reader view
 
 struct ArticleReaderView: View {
@@ -2183,10 +2156,9 @@ struct ArticleReaderView: View {
     @State private var nearBottom          = false
     @State private var scrollingDown       = false
     @State private var showBottomBar            = true
-    @State private var isAudioPlayerMinimized   = false
     /// Querformat-Action-Button aufgefächert.
     @State private var actionButtonExpanded     = false
-    /// Höhe des Piper-Panels, damit der Action Button darüber schwebt.
+    /// Höhe des Vorlese-Players, damit der Action Button darüber schwebt.
     @State private var piperPanelHeight: CGFloat = 0
     @State private var showAppearance      = false
     @State private var scrollProgress:     CGFloat = 0
@@ -2264,8 +2236,6 @@ struct ArticleReaderView: View {
     @State private var customFontFamily: String?   = PreferencesStore.shared.readerCustomFontFamily
     @State private var lineHeight:    Double        = PreferencesStore.shared.lineHeight
     @State private var paperTexture:  Bool          = PreferencesStore.shared.readerPaperTexture
-    /// Freihand-Lesemodus: Button in der Bottom bar eingeblendet (Erscheinungsbild).
-    @State private var handsFreeButton: Bool        = PreferencesStore.shared.readerHandsFreeButton
     /// Scroll-Motor des Freihand-Lesemodus (siehe `AutoScrollController`).
     @State private var autoScroll = AutoScrollController()
     /// Knopf „Zitat-Tafel“ an der Markierungsleiste (Erscheinungsbild).
@@ -2273,7 +2243,6 @@ struct ArticleReaderView: View {
     /// Timer, Abgreifen und Zustand der Zitat-Ansicht (siehe `QuoteMode.swift`).
     @State private var quote = QuoteModeController()
     @State private var progressEdge:  ProgressEdge = PreferencesStore.shared.progressEdge
-    @State private var showSideMenu      = false
     // Suche im Artikel (siehe `findBar`)
     @State private var findActive        = false
     @State private var findQuery         = ""
@@ -2291,7 +2260,6 @@ struct ArticleReaderView: View {
     @State private var safeAreaTop:    CGFloat = 0
     @State private var safeAreaBottom: CGFloat = 0
     @State private var localIsFavorite: Bool = false
-    @State private var localIsArchived: Bool = false
     /// Lokal (nicht persistiert) — Nutzer hat die Paywall-Warnung für diese Ansicht weggewischt.
     @State private var paywallBannerDismissed = false
     @State private var showSiteCredentialsSheet = false
@@ -2304,9 +2272,6 @@ struct ArticleReaderView: View {
     /// Über `GET /articles/{id}/media` aufgelöste Audio-Quelle (kurzlebige Streams, Artikel ohne Marker).
     /// Quellen, die direkt im Content-Marker stehen, kennt `audioSource` synchron.
     @State private var fetchedAudioSource: AudioSource?
-    /// Verbindet bottomBar + Piper-Panel zu einer einzigen Liquid-Glass-Form
-    /// (ab iOS 26 – siehe `ReaderBarGlassBackground`).
-    @Namespace private var bottomGlassNamespace
     @AppStorage("merlin_accent_progress_color") private var accentColorHex:  String = "#FF3B30"
     @AppStorage("merlin_developer_mode")        private var developerMode:   Bool   = false
 
@@ -2349,6 +2314,16 @@ struct ArticleReaderView: View {
 
     // MARK: – Content
 
+    /// Baut einen Teilbaum erst in seinem eigenen View-Update auf und hält
+    /// seinen Typ aus dem des Aufrufers heraus. Ohne das läuft beim Öffnen
+    /// eines Artikels der 1 MB große Main-Thread-Stack über: `body`, ScrollView
+    /// und Kopfbereich wurden ineinander aufgebaut, und die Swift-Laufzeit
+    /// löst dabei die tief verschachtelten View-Typen rekursiv auf. Große neue
+    /// Teile von `body` deshalb ebenso einhängen.
+    private func deferred<Content: View>(@ViewBuilder _ content: @escaping () -> Content) -> AnyView {
+        AnyView(DeferredView(content: content))
+    }
+
     /// Artikel (HTML, Hinweise): der äußere ScrollView besitzt das ganze Scrollen; Fortschritt,
     /// Positions-Wiederherstellung und das Ein-/Ausblenden der Leisten hängen an ihm.
     @ViewBuilder
@@ -2371,7 +2346,7 @@ struct ArticleReaderView: View {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
 
-                articleHeader
+                deferred { articleHeader }
 
                 if !current.isPDF, let source = audioSource {
                     audioPlayerCard(source: source)
@@ -2602,7 +2577,7 @@ struct ArticleReaderView: View {
         let metadata = current.fileId != nil ? current.content.flatMap(FileMetadataParser.parse) : nil
         return VStack(spacing: 0) {
             if showPDFHeader {
-                articleHeader
+                deferred { articleHeader }
                     .transition(.move(edge: .top).combined(with: .opacity))
                 if let metadata {
                     Button {
@@ -2771,27 +2746,8 @@ struct ArticleReaderView: View {
             if current.isPDF, let pdfURL = current.pdfSourceURL {
                 pdfReader(pdfURL)
             } else {
-                articleScrollView
+                deferred { articleScrollView }
             }
-
-            // MARK: Right-edge swipe zone – invisible strip that opens the side menu
-            HStack(spacing: 0) {
-                Spacer()
-                Color.clear
-                    .frame(width: 28)
-                    .contentShape(Rectangle())
-                    .gesture(
-                        DragGesture(minimumDistance: 15, coordinateSpace: .local)
-                            .onChanged { val in
-                                if !showSideMenu && val.translation.width < -15 {
-                                    withAnimation(.spring(response: 0.32, dampingFraction: 0.88)) {
-                                        showSideMenu = true
-                                    }
-                                }
-                            }
-                    )
-            }
-            .ignoresSafeArea()
 
             // MARK: Reading progress bar (edge configurable in Settings)
             if progressEdge != .off && !quote.isActive {
@@ -2803,15 +2759,13 @@ struct ArticleReaderView: View {
                 .animation(.linear(duration: 0.05), value: scrollProgress)
             }
 
-            // MARK: Unified bottom area – action bar sits above speech panel, no overlap
-            // Ab iOS 26 verschmelzen beide zu einer einzigen Liquid-Glass-Form
-            // (GlassEffectContainer + glassEffectUnion in ReaderBarGlassBackground);
-            // darunter bleibt die bisherige Flat-Color-Optik erhalten.
+            // MARK: Unified bottom area – schwebendes Dock, Vorlese-Player darüber
             Group {
                 if #available(iOS 26.0, *) {
-                    GlassEffectContainer { bottomAreaStack }
+                    // spacing 0: die beiden Kapseln sollen nicht ineinanderfließen.
+                    GlassEffectContainer(spacing: 0) { deferred { bottomAreaStack } }
                 } else {
-                    bottomAreaStack
+                    deferred { bottomAreaStack }
                 }
             }
             // Liquid Glass richtet sich nach dem colorScheme der Umgebung (System);
@@ -2911,41 +2865,8 @@ struct ArticleReaderView: View {
                 .ignoresSafeArea()
             }
 
-            // MARK: Side menu – scrim + drawer
-            if showSideMenu {
-                Color.black.opacity(0.38)
-                    .ignoresSafeArea()
-                    .onTapGesture {
-                        withAnimation(.spring(response: 0.32, dampingFraction: 0.88)) {
-                            showSideMenu = false
-                        }
-                    }
-                    .transition(.opacity)
-
-                HStack(spacing: 0) {
-                    Spacer()
-                    sideMenuDrawer
-                        .frame(width: 300)
-                        .ignoresSafeArea(edges: .vertical)
-                        .gesture(
-                            DragGesture(minimumDistance: 15, coordinateSpace: .local)
-                                .onEnded { val in
-                                    if val.translation.width > 15 {
-                                        withAnimation(.spring(response: 0.32, dampingFraction: 0.88)) {
-                                            showSideMenu = false
-                                        }
-                                    }
-                                }
-                        )
-                }
-                .transition(.move(edge: .trailing))
-            }
         }
         .animation(.easeInOut(duration: 0.3),  value: piperTTS.hasContent)
-        .animation(.spring(response: 0.32, dampingFraction: 0.88), value: showSideMenu)
-        .onChange(of: piperTTS.hasContent) { _, hasContent in
-            if hasContent { isAudioPlayerMinimized = false }
-        }
         // Geänderte Darstellung lädt die Reader-HTML neu; die JS-Referenz auf die aktive
         // YouTube-Karte geht dabei verloren, das Overlay hätte keine Position mehr.
         .onChange(of: appearanceKey) { _, _ in youtubePlayerState = nil }
@@ -2978,7 +2899,6 @@ struct ArticleReaderView: View {
         }
         .onAppear {
             localIsFavorite = article.isFavorite
-            localIsArchived = article.isArchived
         }
         .onDisappear {
             persistScrollProgress(flush: true)
@@ -3064,7 +2984,6 @@ struct ArticleReaderView: View {
         .sheet(isPresented: $showSiteCredentialsSheet) {
             SiteCredentialsView(preselectedDomain: current.requiresLoginDomain)
         }
-        .listFlyout(viewModel: viewModel, onNavigate: { dismiss() })
         .modifier(quoteModeLayer)
     }
 
@@ -3092,14 +3011,14 @@ struct ArticleReaderView: View {
         let snapshot = current
         Task {
             await viewModel.delete(snapshot)
-            try? await viewModel.addArticle(url: snapshot.url, tagIds: snapshot.tags.map(\.id))
+            _ = try? await viewModel.addArticle(url: snapshot.url, tagIds: snapshot.tags.map(\.id))
             isRetryingAfterPaywall = false
             dismiss()
         }
     }
 
     /// Archiviert den aktuellen Artikel aus dem PaywallSubscribeBanner heraus und schliesst den
-    /// Reader danach, analog zum "Archivieren"-Eintrag im Seitenmenü (siehe dort).
+    /// Reader danach, analog zum Archivieren-Button im Dock.
     private func archiveFromPaywallBanner() {
         let snapshot = current
         guard !snapshot.isArchived else { return }
@@ -3166,17 +3085,6 @@ struct ArticleReaderView: View {
         case .dark:   return Color(white: 0.20)                           // elevated dark grey
         case .light:  return .white
         case .auto:   return isDark ? Color(white: 0.20) : .white
-        }
-    }
-
-    /// Separator colour between bottom-bar buttons, harmonised with the reader theme.
-    private var readerSeparatorColor: Color {
-        let isDark = (theme == .dark) || (theme == .auto && colorScheme == .dark)
-        switch theme {
-        case .sepia:  return Color(red: 0.682, green: 0.588, blue: 0.471).opacity(0.45)
-        case .dark:   return Color.white.opacity(0.10)
-        case .light:  return Color.black.opacity(0.10)
-        case .auto:   return isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.10)
         }
     }
 
@@ -3261,10 +3169,9 @@ struct ArticleReaderView: View {
         AppearanceSheet(fontSize: $fontSize, theme: $theme, readerFont: $readerFont,
                         customFontFamily: customFontFamilyBinding, lineHeight: $lineHeight,
                         paperTexture: $paperTexture,
-                        handsFreeButton: $handsFreeButton,
                         quoteMode: $quoteModeEnabled,
                         onAccentColorChange: { pushAppearanceToServer() })
-            .presentationDetents([.height(680), .large])
+            .presentationDetents([.height(600), .large])
             .presentationDragIndicator(.visible)
     }
 
@@ -3416,8 +3323,8 @@ struct ArticleReaderView: View {
 
                     // ── Titel ──
                     Text(current.displayTitle)
-                        .font(headerFont(size: CGFloat(fontSize) * 2.1, weight: .heavy, design: design))
-                        .tracking(-1)
+                        .font(headerFont(size: CGFloat(fontSize) * 1.7, weight: .heavy, design: design))
+                        .tracking(-0.6)
                         .foregroundStyle(onAccent)
                         .fixedSize(horizontal: false, vertical: true)
 
@@ -3596,221 +3503,166 @@ struct ArticleReaderView: View {
         return nil
     }
 
-    // MARK: – Side menu drawer
+    // MARK: – Menüs im Dock (Teilen, Artikelaktionen)
 
-    private var sideMenuDrawer: some View {
-        VStack(spacing: 0) {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 0) {
-                // Platz für Dynamic Island / Notch
-                Color.clear.frame(height: safeAreaTop)
-
-                // ── Navigation ────────────────────────────────────────────────
-                menuRow(icon: "chevron.left", label: L("common.back")) {
-                    showSideMenu = false
-                    dismiss()
-                }
-
-                menuDivider
-
-                // ── Aktionen ──────────────────────────────────────────────────
-                menuRow(
-                    icon: localIsFavorite ? "star.fill" : "star",
-                    label: localIsFavorite ? L("articleReader.sideMenu.removeFavorite") : L("articleReader.sideMenu.addFavorite"),
-                    tint: localIsFavorite ? .yellow : readerFgColor
-                ) {
-                    let snapshot = current
-                    localIsFavorite.toggle()
-                    Task { await viewModel.toggleFavorite(snapshot) }
-                }
-
-                // TTS läuft über denselben Proxy-Endpunkt auf Nextcloud und
-                // merlin-server (siehe MerlinAPI.ttsStreamURL()).
-                // PDF-Artikel haben keinen Text (Vorlesen) und keine Schrift-/Theme-Einstellungen.
-                if !current.isPDF {
-                    menuRow(
-                        icon: piperTTS.hasContent ? "speaker.wave.2.fill" : "speaker.wave.2",
-                        label: piperTTS.hasContent ? L("articleReader.sideMenu.stopReadAloud") : L("articleReader.sideMenu.startReadAloud"),
-                        tint: piperTTS.hasContent ? .accentColor : readerFgColor
-                    ) {
-                        if piperTTS.hasContent {
-                            piperTTS.stop()
-                        } else {
-                            let sampleText = current.excerpt ?? current.title
-                            let lang = PiperAudioService.detectLanguage(text: sampleText)
-                            let estimated = current.readingTime > 0
-                                ? Double(current.readingTime) * 60.0 * 0.7
-                                : nil
-                            piperTTS.start(articleId: current.id, lang: lang, estimatedSeconds: estimated)
-                        }
-                        showSideMenu = false
-                    }
-
-                    menuRow(icon: "textformat.size", label: L("articleReader.sideMenu.appearance")) {
-                        showSideMenu = false
-                        showAppearance = true
-                    }
-                }
-
-                if canFind {
-                    menuRow(icon: "magnifyingglass", label: L("articleReader.sideMenu.find")) {
-                        showSideMenu = false
-                        openFind()
-                    }
-                }
-
-                menuDivider
-
-                // ── Teilen & Links ────────────────────────────────────────────
-                // Datei-Einträge teilen die Datei selbst, sonst den Link.
-                ArticleShareLink(article: current) {
-                    menuRowContent(icon: "square.and.arrow.up", label: L("articleReader.sideMenu.share"))
-                }
-                .simultaneousGesture(TapGesture().onEnded {
-                    showSideMenu = false
-                })
-
-                if let url = URL(string: current.url) {
-                    menuRow(icon: "safari", label: L("articleReader.sideMenu.openInBrowser")) {
-                        showSideMenu = false
-                        UIApplication.shared.open(url)
-                    }
-
-                    menuRow(icon: "link", label: L("articleReader.sideMenu.copyLink")) {
-                        UIPasteboard.general.string = current.url
-                        showSideMenu = false
-                    }
-
-                    menuRow(icon: "link.badge.plus", label: L("articleReader.sideMenu.publicLink")) {
-                        showSideMenu = false
-                        showShareLinkSheet = true
-                    }
-
-                    if comments.isAvailable {
-                        let count = comments.totalCount
-                        menuRow(icon: "text.bubble",
-                                label: count > 0
-                                    ? String(format: L("articleReader.comments.countLabel"), count)
-                                    : L("articleReader.comments.title")) {
-                            showSideMenu = false
-                            commentFocus = CommentFocus(highlightId: nil, quote: nil)
-                        }
-                    }
-                }
-
-                menuDivider
-
-                // ── Archiv & Tags ─────────────────────────────────────────────
-                menuRow(
-                    icon: localIsArchived ? "tray.and.arrow.up" : "archivebox",
-                    label: localIsArchived ? L("articleReader.sideMenu.moveToReadingList") : L("articleReader.sideMenu.archive")
-                ) {
-                    let snapshot = current
-                    localIsArchived = !snapshot.isArchived
-                    showSideMenu = false
-                    Task { await viewModel.toggleArchive(snapshot) }
-                    if !snapshot.isArchived { dismiss() }
-                }
-
-                menuRow(icon: "tag", label: L("articleReader.sideMenu.editTags")) {
-                    showSideMenu = false
-                    showTagSheet = true
-                }
-
-                if current.fileId != nil {
-                    menuRow(icon: "pencil", label: L("fileRename.menu")) {
-                        showSideMenu = false
-                        renameArticle = current
-                    }
-                }
-
-                menuRow(
-                    icon: articleReminder != nil ? "bell.fill" : "bell",
-                    label: articleReminder != nil ? L("articleReader.sideMenu.editReminder") : L("articleReader.sideMenu.setReminder"),
-                    tint: articleReminder != nil ? .orange : readerFgColor
-                ) {
-                    showSideMenu = false
-                    showReminderSheet = true
-                }
-
-                menuDivider
-
-                // ── Melden ────────────────────────────────────────────────────
-                menuRow(icon: "exclamationmark.bubble", label: L("articleReader.sideMenu.reportArticle")) {
-                    reportComment  = ""
-                    reportFeedback = nil
-                    reportSending  = false
-                    showSideMenu   = false
-                    showReportSheet = true
-                }
-
-                menuDivider
-
-                // ── Löschen (destruktiv) ──────────────────────────────────────
-                menuRow(icon: "trash", label: L("common.delete"), tint: .red) {
-                    let snapshot = current
-                    showSideMenu = false
-                    Task { await viewModel.delete(snapshot) }
-                    dismiss()
-                }
-
+    @ViewBuilder
+    private var shareMenuItems: some View {
+        // Datei-Einträge teilen die Datei selbst, sonst den Link.
+        ArticleShareLink(article: current) {
+            Label(L("articleReader.sideMenu.share"), systemImage: "square.and.arrow.up")
+        }
+        if let url = URL(string: current.url) {
+            Button {
+                UIApplication.shared.open(url)
+            } label: {
+                Label(L("articleReader.sideMenu.openInBrowser"), systemImage: "safari")
             }
-            .padding(.top, 8)
-            .padding(.bottom, safeAreaBottom + 14)
+            Button {
+                UIPasteboard.general.string = current.url
+            } label: {
+                Label(L("articleReader.topMenu.copyOriginalLink"), systemImage: "link")
+            }
+            Button {
+                showShareLinkSheet = true
+            } label: {
+                Label(L("articleReader.topMenu.shareReadingView"), systemImage: "link.badge.plus")
+            }
         }
-        } // VStack
-        .background(readerBgColor)
-        .frame(maxHeight: .infinity)
-        .overlay(alignment: .leading) {
-            readerSeparatorColor.frame(width: 0.5)
+        Divider()
+        Button {
+            openReport()
+        } label: {
+            Label(L("articleReader.sideMenu.reportArticle"), systemImage: "exclamationmark.bubble")
         }
     }
 
-    /// Einzelne Zeile im Seitenmenü mit Icon + Label.
     @ViewBuilder
-    private func menuRow(
-        icon: String,
-        label: String,
-        tint: Color? = nil,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            menuRowContent(icon: icon, label: label, tint: tint)
+    private var actionMenuItems: some View {
+        Button {
+            toggleFavorite()
+        } label: {
+            Label(localIsFavorite ? L("articleReader.sideMenu.removeFavorite") : L("articleReader.topMenu.favorite"),
+                  systemImage: localIsFavorite ? "star.fill" : "star")
         }
-        .buttonStyle(.plain)
-    }
-
-    /// Layout-Inhalt einer Menü-Zeile (auch als ShareLink-Label verwendbar).
-    @ViewBuilder
-    private func menuRowContent(icon: String, label: String, tint: Color? = nil) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: icon)
-                .font(.system(size: 17))
-                .foregroundStyle(tint ?? readerFgColor)
-                .frame(width: 26, alignment: .center)
-            Text(label)
-                .font(.body)
-                .foregroundStyle(tint ?? readerFgColor)
-            Spacer()
+        if canFind {
+            Button {
+                openFind()
+            } label: {
+                Label(L("articleReader.sideMenu.find"), systemImage: "magnifyingglass")
+            }
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
-        .contentShape(Rectangle())
+        if comments.isAvailable {
+            Button {
+                commentFocus = CommentFocus(highlightId: nil, quote: nil)
+            } label: {
+                let count = comments.totalCount
+                Label(count > 0
+                        ? String(format: L("articleReader.topMenu.showCommentsCount"), count)
+                        : L("articleReader.topMenu.showComments"),
+                      systemImage: "text.bubble")
+            }
+        }
+        // PDF-Artikel haben keinen Text zum Vorlesen.
+        if !current.isPDF {
+            Button {
+                toggleReadAloud()
+            } label: {
+                Label(piperTTS.hasContent ? L("articleReader.sideMenu.stopReadAloud") : L("articleReader.sideMenu.startReadAloud"),
+                      systemImage: piperTTS.hasContent ? "speaker.wave.2.fill" : "speaker.wave.2")
+            }
+        }
+        Button {
+            startHandsFree()
+        } label: {
+            Label(L("articleReader.handsFree.start"), systemImage: "scroll")
+        }
+        Button {
+            showTagSheet = true
+        } label: {
+            Label(L("articleReader.sideMenu.editTags"), systemImage: "tag")
+        }
+        Button {
+            showReminderSheet = true
+        } label: {
+            Label(articleReminder != nil ? L("articleReader.sideMenu.editReminder") : L("articleReader.sideMenu.setReminder"),
+                  systemImage: articleReminder != nil ? "bell.fill" : "bell")
+        }
+        // PDF-Artikel haben keine Schrift-/Theme-Einstellungen.
+        if !current.isPDF {
+            Button {
+                showAppearance = true
+            } label: {
+                Label(L("articleReader.topMenu.appearance"), systemImage: "textformat.size")
+            }
+        }
+        // Das Dock archiviert nur; zurück in die Leseliste geht es hier.
+        if current.isArchived {
+            Button {
+                let snapshot = current
+                Task { await viewModel.toggleArchive(snapshot) }
+            } label: {
+                Label(L("articleReader.sideMenu.moveToReadingList"), systemImage: "tray.and.arrow.up")
+            }
+        }
+        if current.fileId != nil {
+            Button {
+                renameArticle = current
+            } label: {
+                Label(L("fileRename.menu"), systemImage: "pencil")
+            }
+        }
+        Divider()
+        Button(role: .destructive) {
+            deleteArticle()
+        } label: {
+            Label(L("common.delete"), systemImage: "trash")
+        }
     }
 
-    private var menuDivider: some View {
-        readerSeparatorColor
-            .frame(height: 0.5)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 4)
+    // MARK: – Aktionen
+
+    private func toggleFavorite() {
+        let snapshot = current
+        localIsFavorite.toggle()
+        Task { await viewModel.toggleFavorite(snapshot) }
     }
 
-    // MARK: – Unified bottom area content (Bar + TTS-Panel, ohne Glass-Wrapper)
+    private func toggleReadAloud() {
+        if piperTTS.hasContent {
+            piperTTS.stop()
+        } else {
+            let sampleText = current.excerpt ?? current.title
+            let lang = PiperAudioService.detectLanguage(text: sampleText)
+            let estimated = current.readingTime > 0
+                ? Double(current.readingTime) * 60.0 * 0.7
+                : nil
+            piperTTS.start(articleId: current.id, lang: lang, estimatedSeconds: estimated)
+        }
+    }
+
+    private func openReport() {
+        reportComment  = ""
+        reportFeedback = nil
+        reportSending  = false
+        showReportSheet = true
+    }
+
+    private func deleteArticle() {
+        let snapshot = current
+        Task { await viewModel.delete(snapshot) }
+        dismiss()
+    }
+
+    // MARK: – Unified bottom area content (Dock + Vorlese-Player, ohne Glass-Wrapper)
+
+    /// Abstand der schwebenden Leisten zum unteren Bildschirmrand: knapp über
+    /// dem Home-Indikator, auf Geräten ohne ihn 12 pt.
+    private var floatingBarBottomPadding: CGFloat { max(safeAreaBottom - 10, 12) }
 
     @ViewBuilder
     private var bottomAreaStack: some View {
-        VStack(spacing: 0) {
-            Spacer()
+        VStack(spacing: 8) {
+            Spacer(minLength: 0)
             if autoScroll.isActive {
                 // Freihand-Lesemodus: statt der bottomBar (auch im Querformat,
                 // dort tritt der Action Button so lange zurück).
@@ -3827,8 +3679,12 @@ struct ArticleReaderView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        // Auf breiten Bildschirmen (iPad, Querformat) nicht über die ganze Breite.
+        .frame(maxWidth: 500)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 20)
+        .padding(.bottom, floatingBarBottomPadding)
         .modifier(HandsFreeLifecycle(controller: autoScroll,
-                                     buttonEnabled: handsFreeButton,
                                      shouldPause: handsFreeShouldPause))
         // Zitat-Ansicht: unter dem Glas keine verwischten Leisten.
         .opacity(quote.isActive ? 0 : 1)
@@ -3838,7 +3694,7 @@ struct ArticleReaderView: View {
 
     // MARK: – Suche im Artikel
     //
-    // Einstieg über das Seitenmenü („Im Artikel suchen“) – dort, wo auch
+    // Einstieg über das Menü oben rechts („Im Artikel suchen“) – dort, wo auch
     // Vorlesen und Erscheinungsbild liegen, in Hoch- und Querformat gleich –
     // oder ⌘F mit Hardware-Tastatur. Die Leiste schwebt oben über dem Text,
     // damit sie die Tastatur nicht verdeckt und die bottomBar bleibt, wie sie
@@ -4108,7 +3964,7 @@ struct ArticleReaderView: View {
     }
 
     private enum LandscapeAction: CaseIterable, Identifiable {
-        case archive, share, tags, appearance, handsFree, back
+        case archive, share, tags, appearance, more, back
         var id: Self { self }
         var icon: String {
             switch self {
@@ -4116,7 +3972,7 @@ struct ArticleReaderView: View {
             case .share:      return "square.and.arrow.up"
             case .tags:       return "tag"
             case .appearance: return "textformat.size"
-            case .handsFree:  return "scroll"
+            case .more:       return "ellipsis"
             case .back:       return "chevron.left"
             }
         }
@@ -4126,19 +3982,17 @@ struct ArticleReaderView: View {
             case .share:      return L("articleReader.sideMenu.share")
             case .tags:       return L("articleReader.sideMenu.editTags")
             case .appearance: return L("articleReader.sideMenu.appearance")
-            case .handsFree:  return L("articleReader.handsFree.start")
+            case .more:       return L("articleReader.topMenu.actions")
             case .back:       return L("common.back")
             }
         }
     }
 
-    /// PDF-Artikel haben keine Schrift-/Theme-Einstellungen (wie im Seitenmenü);
-    /// Freihand-Lesen nur, wenn im Erscheinungsbild eingeschaltet.
+    /// PDF-Artikel haben keine Schrift-/Theme-Einstellungen (wie im „…“-Menü).
     private var landscapeActions: [LandscapeAction] {
         LandscapeAction.allCases.filter {
             switch $0 {
             case .appearance: return !current.isPDF
-            case .handsFree:  return handsFreeButton
             default:          return true
             }
         }
@@ -4167,7 +4021,9 @@ struct ArticleReaderView: View {
             // durch den Hauptbutton und schluckten dessen Tipp.
             actionButtonCluster(actions, accent: accent, onAccent: onAccent)
                 .padding(.trailing, 16)
-                .padding(.bottom, piperTTS.hasContent ? piperPanelHeight + 12 : 12)
+                .padding(.bottom, piperTTS.hasContent
+                         ? piperPanelHeight + floatingBarBottomPadding + 8
+                         : 12)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
     }
@@ -4228,10 +4084,21 @@ struct ArticleReaderView: View {
                                              bgColor: readerBgColor, fgColor: readerFgColor))
             .contentShape(Circle())
         switch action {
-        case .share:
-            ArticleShareLink(article: current) { icon }
+        case .more:
+            // Dasselbe Menü wie am „…“-Button im Dock.
+            Menu {
+                AnyView(actionMenuItems)
+            } label: { icon }
+                .menuOrder(.fixed)
                 .buttonStyle(.plain)
-                .simultaneousGesture(TapGesture().onEnded { setActionButtonExpanded(false) })
+                .accessibilityLabel(action.label)
+        case .share:
+            // Dasselbe Menü wie am Teilen-Button im Dock.
+            Menu {
+                AnyView(shareMenuItems)
+            } label: { icon }
+                .menuOrder(.fixed)
+                .buttonStyle(.plain)
                 .accessibilityLabel(action.label)
         default:
             Button {
@@ -4272,19 +4139,17 @@ struct ArticleReaderView: View {
             dismiss()
         case .tags:       showTagSheet = true
         case .appearance: showAppearance = true
-        case .handsFree:  startHandsFree()
         case .back:       dismiss()
-        case .share:      break // läuft über ArticleShareLink
+        case .share, .more: break // laufen über ihr Menü
         }
     }
 
     // MARK: – Bottom bar
     //
-    // Three icon-only buttons, equal width, separated by hairline dividers.
+    // Schwebende Kapsel mit gleich breiten Icon-Buttons:
     //
-    //  ◀  |  ⬛  |  ⇪
-    //  Back  Archive  Share
-    //        + back
+    //  (  ◀     ⬛      ⇪     …  )
+    //   Back  Archive  Share  Aktionen
 
     private var bottomBar: some View {
         // Glas in der Akzentfarbe des Users getönt; Icons in der dazu
@@ -4301,9 +4166,8 @@ struct ArticleReaderView: View {
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(onAccent)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
             }
-
-            onAccent.opacity(0.25).frame(width: 0.5)
 
             // ── Button 2: Archive + back ──────────────────────────────────────
             Button {
@@ -4317,53 +4181,45 @@ struct ArticleReaderView: View {
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(onAccent)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-
-            onAccent.opacity(0.25).frame(width: 0.5)
-
-            // ── Optional: Freihand-Lesen (im Erscheinungsbild einschaltbar) ────
-            if handsFreeButton {
-                Button {
-                    startHandsFree()
-                } label: {
-                    Image(systemName: "scroll")
-                        .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(onAccent)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-                .accessibilityLabel(L("articleReader.handsFree.start"))
-
-                onAccent.opacity(0.25).frame(width: 0.5)
+                    .contentShape(Rectangle())
             }
 
             // ── Button 3: Share ───────────────────────────────────────────────
-            ArticleShareLink(article: current) {
+            Menu {
+                AnyView(shareMenuItems)
+            } label: {
                 Image(systemName: "square.and.arrow.up")
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(onAccent)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
             }
+            .menuOrder(.fixed)
             .accessibilityLabel(L("articleReader.sideMenu.share"))
+
+            // ── Button 4: Artikelaktionen ─────────────────────────────────────
+            Menu {
+                AnyView(actionMenuItems)
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(onAccent)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
+            }
+            .menuOrder(.fixed)
+            .accessibilityLabel(L("articleReader.topMenu.actions"))
         }
-        .frame(height: 54)
-        .padding(.bottom, piperTTS.hasContent ? 0 : safeAreaBottom)
-        // Use the reader's own background colour for all themes so the bar
-        // always blends correctly – regularMaterial would pick up the ZStack's
-        // background tint which can be wrong when the theme overrides the
-        // system colour scheme (e.g. dark reader theme on a light-mode device).
-        // Ab iOS 26: echtes Liquid Glass statt Flat-Color (siehe ReaderBarGlassBackground).
-        .readerBarGlassBackground(
-            unionID: "readerBottomGlass", namespace: bottomGlassNamespace,
-            bgColor: readerBgColor, separatorColor: readerSeparatorColor,
-            tint: accent)
+        .padding(.horizontal, 8)
+        .frame(height: 58)
+        .readerBarGlassBackground(tint: accent)
     }
 
     // MARK: – Freihand-Lesemodus
     //
     // Ersetzt die bottomBar, solange der Modus an ist, in derselben Glas-Form:
     //
-    //  ⏸ | 🐢 ━━━━━●━━━━━ 🐇 | ✕
+    //  ( ⏸ | 🐢 ━━━━━●━━━━━ 🐇 | ✕ )
     //
     // Der Slider wirkt sofort; ✕ beendet den Modus.
 
@@ -4392,7 +4248,7 @@ struct ArticleReaderView: View {
     /// Sheets, Menüs, Suche, Overlays oder App nicht im Vordergrund: kein
     /// Freihand-Scrollen und keine Zitat-Ansicht.
     private var readerBusy: Bool {
-        showAppearance || showSideMenu || findActive
+        showAppearance || findActive
             || lightboxState != nil || youtubePlayerState != nil || eventSuggestion != nil
             || showTagSheet || commentFocus != nil || tappedLinkURL != nil
             || showReportSheet || showShareLinkSheet || showSiteCredentialsSheet
@@ -4450,12 +4306,9 @@ struct ArticleReaderView: View {
             }
             .accessibilityLabel(L("articleReader.handsFree.stop"))
         }
-        .frame(height: 54)
-        .padding(.bottom, piperTTS.hasContent ? 0 : safeAreaBottom)
-        .readerBarGlassBackground(
-            unionID: "readerBottomGlass", namespace: bottomGlassNamespace,
-            bgColor: readerBgColor, separatorColor: readerSeparatorColor,
-            tint: accent)
+        .padding(.horizontal, 4)
+        .frame(height: 58)
+        .readerBarGlassBackground(tint: accent)
     }
 
     private var handsFreeSpeedDescription: String {
@@ -4466,168 +4319,82 @@ struct ArticleReaderView: View {
         }
     }
 
-    // MARK: – Piper TTS panel
+    // MARK: – Vorlese-Player
+    //
+    // Flache Kapsel in der Akzentfarbe über dem Dock:
+    //
+    //  ( ⏸  2:14 ━━━━━●──────── 6:18  ✕ )
+    //
+    // Während des Ladens bzw. bei einem Fehler stehen Spinner und Schritt bzw.
+    // die Meldung in derselben Zeile. ✕ beendet die Wiedergabe.
 
     private var piperSpeechPanel: some View {
-        VStack(spacing: 0) {
-            readerSeparatorColor.frame(height: 0.5)
-
-            if isAudioPlayerMinimized {
-                // ── Minimized: compact bar ────────────────────────────────────
-                HStack(spacing: 12) {
-                    Image(systemName: "speaker.wave.2.fill")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(readerFgColor.opacity(0.55))
-
-                    // Mini progress bar
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule()
-                                .fill(readerFgColor.opacity(0.15))
-                                .frame(height: 3)
-                            Capsule()
-                                .fill(readerFgColor.opacity(0.6))
-                                .frame(width: geo.size.width * piperTTS.progress, height: 3)
-                        }
-                        .frame(maxHeight: .infinity)
-                    }
-                    .frame(height: 3)
-
-                    // Play/pause or spinner
-                    if piperTTS.isPlaying || piperTTS.isPaused {
-                        Button { piperTTS.togglePlayPause() } label: {
-                            Image(systemName: piperTTS.isPlaying ? "pause.fill" : "play.fill")
-                                .font(.system(size: 18, weight: .medium))
-                                .foregroundStyle(readerFgColor)
-                                .frame(width: 32, height: 32)
-                        }
-                    } else if piperTTS.isLoading {
-                        ProgressView()
-                            .progressViewStyle(.circular)
-                            .tint(readerFgColor)
-                            .scaleEffect(0.75)
-                            .frame(width: 32, height: 32)
-                    }
-
-                    // Expand
-                    Button {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
-                            isAudioPlayerMinimized = false
-                        }
-                    } label: {
-                        Image(systemName: "chevron.up")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(readerFgColor.opacity(0.45))
-                            .frame(width: 28, height: 32)
-                    }
-                }
-                .padding(.horizontal, 16)
-                .frame(height: 44)
-                .padding(.bottom, safeAreaBottom)
-                .readerBarGlassBackground(
-                    topSeparator: false, unionID: "readerBottomGlass", namespace: bottomGlassNamespace,
-                    bgColor: readerBgColor, separatorColor: readerSeparatorColor)
-
+        let accent   = Color(hexString: accentColorHex) ?? .red
+        let onAccent = Color(hexString: onAccentHex) ?? .white
+        return HStack(spacing: 8) {
+            if let msg = piperTTS.errorMessage, !piperTTS.isPlaying, !piperTTS.isPaused {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .padding(.leading, 8)
+                Text(msg)
+                    .font(.caption)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else if piperTTS.isLoading {
+                ProgressView()
+                    .progressViewStyle(.circular)
+                    .tint(onAccent)
+                    .scaleEffect(0.75)
+                    .frame(width: 36)
+                Text(piperTTS.loadingStep.isEmpty ? L("articleReader.ttsPanel.preparing") : piperTTS.loadingStep)
+                    .font(.footnote)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                // ── Expanded: full panel ──────────────────────────────────────
-                VStack(spacing: 12) {
-                    // Minimize button
-                    HStack {
-                        Spacer()
-                        Button {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
-                                isAudioPlayerMinimized = true
-                            }
-                        } label: {
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(readerFgColor.opacity(0.4))
-                                .frame(width: 28, height: 24)
-                        }
-                        .padding(.trailing, 16)
-                    }
-                    .padding(.top, 4)
+                Button { piperTTS.togglePlayPause() } label: {
+                    Image(systemName: piperTTS.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 18, weight: .medium))
+                        .frame(width: 36, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(piperTTS.isPlaying
+                                    ? L("articleReader.handsFree.pause")
+                                    : L("articleReader.handsFree.resume"))
+                // Nach dem Ende gibt es nichts fortzusetzen.
+                .disabled(!piperTTS.isPlaying && !piperTTS.isPaused)
 
-                    // ── Loading spinner ──────────────────────────────────────────
-                    if piperTTS.isLoading {
-                        HStack(spacing: 10) {
-                            ProgressView()
-                                .progressViewStyle(.circular)
-                                .tint(readerFgColor)
-                            Text(piperTTS.loadingStep.isEmpty ? L("articleReader.ttsPanel.preparing") : piperTTS.loadingStep)
-                                .font(.subheadline)
-                                .foregroundStyle(readerFgColor.opacity(0.7))
-                                .animation(.default, value: piperTTS.loadingStep)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 54)
-                    }
+                Text(formatTime(piperTTS.elapsed))
+                    .font(.caption2.monospacedDigit())
 
-                    // ── Error message ────────────────────────────────────────────
-                    if let msg = piperTTS.errorMessage {
-                        HStack(spacing: 8) {
-                            Image(systemName: "exclamationmark.triangle")
-                                .foregroundStyle(.orange)
-                            Text(msg)
-                                .font(.caption)
-                                .foregroundStyle(readerFgColor.opacity(0.8))
-                                .lineLimit(2)
-                            Spacer()
-                            Button { piperTTS.stop() } label: {
-                                Image(systemName: "xmark")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(readerFgColor.opacity(0.5))
-                            }
-                        }
-                        .padding(.horizontal, 20)
-                        .frame(minHeight: 40)
-                    }
-
-                    // ── Playback controls + progress bar ─────────────────────────
-                    if piperTTS.isPlaying || piperTTS.isPaused {
-                        // Play / Pause button
-                        Button { piperTTS.togglePlayPause() } label: {
-                            Image(systemName: piperTTS.isPlaying ? "pause.fill" : "play.fill")
-                                .font(.system(size: 30, weight: .medium))
-                                .foregroundStyle(readerFgColor)
-                                .frame(width: 44, height: 44)
-                        }
-
-                        // Progress bar
-                        VStack(spacing: 4) {
-                            GeometryReader { geo in
-                                ZStack(alignment: .leading) {
-                                    Capsule()
-                                        .fill(readerFgColor.opacity(0.15))
-                                        .frame(height: 4)
-                                    Capsule()
-                                        .fill(readerFgColor.opacity(0.6))
-                                        .frame(width: geo.size.width * piperTTS.progress, height: 4)
-                                }
-                            }
-                            .frame(height: 4)
-                            .padding(.horizontal, 20)
-
-                            // Elapsed / total time labels
-                            HStack {
-                                Text(formatTime(piperTTS.elapsed))
-                                Spacer()
-                                if let total = piperTTS.totalDuration {
-                                    Text(formatTime(total))
-                                }
-                            }
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(readerFgColor.opacity(0.45))
-                            .padding(.horizontal, 20)
-                        }
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(onAccent.opacity(0.35))
+                        Capsule().fill(onAccent)
+                            .frame(width: geo.size.width * piperTTS.progress)
                     }
                 }
-                .padding(.bottom, safeAreaBottom + 8)
-                .readerBarGlassBackground(
-                    topSeparator: false, unionID: "readerBottomGlass", namespace: bottomGlassNamespace,
-                    bgColor: readerBgColor, separatorColor: readerSeparatorColor)
+                .frame(height: 4)
+
+                if let total = piperTTS.totalDuration {
+                    Text(formatTime(total))
+                        .font(.caption2.monospacedDigit())
+                }
             }
+
+            Button { piperTTS.stop() } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 13, weight: .semibold))
+                    .frame(width: 30, height: 30)
+                    .background(onAccent.opacity(0.22), in: Circle())
+                    .frame(width: 36, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(L("articleReader.sideMenu.stopReadAloud"))
         }
+        .foregroundStyle(onAccent)
+        .padding(.horizontal, 6)
+        .frame(height: 44)
+        .readerBarGlassBackground(tint: accent)
     }
 
     /// Throttled `persistScrollProgress()`-Aufruf während des Scrollens (Ziel wie
@@ -5411,7 +5178,7 @@ struct ArticleReaderView: View {
             body > figure:first-child figcaption {
               margin: 0; padding: 10px 20px 14px;
               color: \(onAccent);
-              font-size: 11px; font-weight: 700; letter-spacing: 1px;
+              font-size: 11px; font-weight: 400; letter-spacing: 1px;
             }
             /* Bildquelle (vom Server als <cite> markiert): nicht fett, kursiv, halbtransparent */
             figcaption cite { font-weight: 400; font-style: italic; opacity: \(effectiveDark ? "0.75" : "0.5"); }
@@ -5655,16 +5422,12 @@ struct ArticleReaderView: View {
 /// wenn der Button im Erscheinungsbild ausgeschaltet wird oder der Reader zugeht.
 private struct HandsFreeLifecycle: ViewModifier {
     let controller: AutoScrollController
-    let buttonEnabled: Bool
     let shouldPause: Bool
 
     func body(content: Content) -> some View {
         content
             .onChange(of: shouldPause) { _, pause in
                 if pause { controller.pause() }
-            }
-            .onChange(of: buttonEnabled) { _, enabled in
-                if !enabled { controller.stop() }
             }
             .onDisappear { controller.stop() }
     }
@@ -5737,7 +5500,6 @@ private struct AppearanceSheet: View {
     @Binding var customFontFamily: String?
     @Binding var lineHeight: Double
     @Binding var paperTexture: Bool
-    @Binding var handsFreeButton: Bool
     /// Knopf „Zitat-Tafel“ bei markiertem Text (Standard: an).
     @Binding var quoteMode: Bool
     var onAccentColorChange: () -> Void = {}
@@ -5756,7 +5518,6 @@ private struct AppearanceSheet: View {
             fontRow
             lineHeightRow
             paperTextureRow
-            handsFreeRow
             quoteModeRow
             accentColorRow
             Spacer(minLength: 0)
@@ -5767,9 +5528,6 @@ private struct AppearanceSheet: View {
         .background(Color(.systemGroupedBackground))
         .onChange(of: paperTexture) { _, v in
             PreferencesStore.shared.readerPaperTexture = v
-        }
-        .onChange(of: handsFreeButton) { _, v in
-            PreferencesStore.shared.readerHandsFreeButton = v
         }
         .onChange(of: quoteMode) { _, v in
             PreferencesStore.shared.readerQuoteMode = v
@@ -5789,25 +5547,6 @@ private struct AppearanceSheet: View {
             .background(Color(.secondarySystemGroupedBackground))
             .clipShape(RoundedRectangle(cornerRadius: 10))
             Text(L("articleReader.appearance.quoteModeFooter"))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 12)
-        }
-    }
-
-    /// Blendet den Freihand-Button in der Bottom bar ein (Standard: an).
-    @ViewBuilder
-    private var handsFreeRow: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Toggle(isOn: $handsFreeButton) {
-                Label(L("articleReader.appearance.handsFree"), systemImage: "scroll")
-                    .font(.subheadline)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(Color(.secondarySystemGroupedBackground))
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-            Text(L("articleReader.appearance.handsFreeFooter"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 12)

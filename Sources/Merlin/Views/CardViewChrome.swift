@@ -228,14 +228,13 @@ struct CardViewBottomBar: View {
     }
 
     private func apply(_ filter: ArticleFilter) {
-        // Wie filterSection im Seitenmenü (ListFlyoutModifier).
         viewModel.selectedTagId = nil
         viewModel.selectedFilter = filter
         Task { await viewModel.load() }
     }
 
     private func filterLabel(_ filter: ArticleFilter) -> String {
-        // Wie ListFlyoutModifier.filterLabel: „Weiter…“ hat keine Server-Zählung.
+        // „Weiter…“ hat keine Server-Zählung.
         let group = viewModel.counts[filter.group]
         let count: Int
         switch filter.kind {

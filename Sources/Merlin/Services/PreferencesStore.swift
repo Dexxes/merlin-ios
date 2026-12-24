@@ -133,7 +133,6 @@ final class PreferencesStore: @unchecked Sendable {
         static let readerFont           = "merlin_reader_font"
         static let readerCustomFontFamily = "merlin_reader_custom_font_family"
         static let paperTexture         = "merlin_reader_paper_texture"
-        static let handsFreeButton      = "merlin_reader_hands_free_button"
         static let handsFreeSpeed       = "merlin_reader_hands_free_speed"
         static let quoteMode            = "merlin_reader_quote_mode"
         static let quoteHintShown       = "merlin_reader_quote_hint_shown"
@@ -306,16 +305,6 @@ final class PreferencesStore: @unchecked Sendable {
             return defaults.bool(forKey: Key.paperTexture)
         }
         set { defaults.set(newValue, forKey: Key.paperTexture) }
-    }
-
-    /// Freihand-Lesemodus: Button in der Bottom bar des Readers einblenden.
-    /// Nur lokal (wie die Papierstruktur). Standard: an.
-    var readerHandsFreeButton: Bool {
-        get {
-            guard defaults.object(forKey: Key.handsFreeButton) != nil else { return true }
-            return defaults.bool(forKey: Key.handsFreeButton)
-        }
-        set { defaults.set(newValue, forKey: Key.handsFreeButton) }
     }
 
     /// Zuletzt gewählte Stellung des Geschwindigkeits-Sliders im Freihand-

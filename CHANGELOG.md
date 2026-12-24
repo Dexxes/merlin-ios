@@ -13,6 +13,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the file and carries on. A download that fails is reported instead of ending
   silently, and a phone call or unplugged headphones pause the playback.
 
+### Changed
+- Article view: smaller title, and the caption of the lead image is no longer
+  bold. The bottom bar and the hands-free reading bar now float as glass
+  capsules in the accent color. Read aloud uses one flat capsule above the
+  bar (play/pause, progress, X to stop) instead of the expanded and
+  minimized panel.
+- Article view: the bottom bar is Back, Archive, Share and "…". Share opens a
+  menu: share, open in browser, copy the original link, share the reading view
+  by link, report the article. "…" holds the article actions, including
+  hands-free reading, which is now always offered; its switch in the
+  appearance sheet is gone.
+- Article view: the side menus on both edges are gone (the navigation menu
+  on the left too). Appearance moved to
+  the "…" menu, which also holds "Move to Reading List" for archived
+  articles and "Rename" for files. The app tour shows the new menu.
+
 ### Added
 - "Read in Merlin" ("Jetzt in Merlin lesen") in the share sheet, also after
   long-pressing a link and choosing "Share…": the link is saved like a
