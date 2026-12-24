@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   actions; it hides and shows together with the bottom bar. The share button
   of the bottom bar opens a menu: share, open in browser, copy the original
   link, share the reading view by link, report the article.
+- Article view: the side menu on the right edge is gone. Appearance moved to
+  the top button, which also holds "Move to Reading List" for archived
+  articles and "Rename" for files. The app tour shows the new menu.
 
 ### Added
 - "Read in Merlin" ("Jetzt in Merlin lesen") in the share sheet, also after

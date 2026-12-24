@@ -28,7 +28,7 @@ private enum TourPhase: Equatable {
     case list        // actual app shows through dim
     case leftFlyout  // demo left flyout rendered
     case cardSwipe   // demo list row swiped right to reveal share
-    case reader      // demo article reader + right flyout rendered
+    case reader      // demo article reader + reader menu rendered
     case highlights  // demo reader + highlighted text + color toolbar
 }
 
@@ -78,10 +78,10 @@ private func makeTourSteps(retentionBody: String, isCardView: Bool,
              body: L("onboarding.step6.body"),
              phase: .cardSwipe, anchorKey: "cardShareArea", isListViewOnly: true),
 
-    TourStep(systemImage: "sidebar.right",
+    TourStep(systemImage: "ellipsis.circle",
              title: L("onboarding.step7.title"),
              body: L("onboarding.step7.body"),
-             phase: .reader, anchorKey: "rightFlyout"),
+             phase: .reader, anchorKey: "readerMenu"),
 
     TourStep(systemImage: "textformat.size",
              title: L("onboarding.step8.title"),
@@ -101,7 +101,7 @@ private func makeTourSteps(retentionBody: String, isCardView: Bool,
     TourStep(systemImage: "exclamationmark.bubble",
              title: L("onboarding.step11.title"),
              body: L("onboarding.step11.body"),
-             phase: .reader, anchorKey: "menuReport"),
+             phase: .reader, anchorKey: "dockShare"),
 
     TourStep(systemImage: "scroll",
              title: L("onboarding.bottomBar.title"),
@@ -463,91 +463,60 @@ private struct DemoRowSwipe: View {
     }
 }
 
-// MARK: - Demo: Right Flyout (used inside DemoReaderView)
+// MARK: - Demo: Reader menu (used inside DemoReaderView)
 
-private struct DemoRightFlyout: View {
-    var animated: Bool = true
-    @State private var slideOffset: CGFloat
+/// Der Button oben rechts mit aufgeklapptem Menü, wie im Reader.
+private struct DemoReaderMenu: View {
+    @AppStorage("merlin_accent_progress_color") private var accentColorHex: String = "#FF3B30"
 
-    init(animated: Bool = true) {
-        self.animated = animated
-        self._slideOffset = State(initialValue: 0)
+    private var safeTop: CGFloat {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first?.windows.first(where: { $0.isKeyWindow })?.safeAreaInsets.top ?? 44
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            Spacer()
-            VStack(alignment: .leading, spacing: 0) {
-                Color.clear.frame(height: 50)
+        VStack(alignment: .trailing, spacing: 8) {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(Color(hexString: accentColorHex) ?? .red)
+                .frame(width: 44, height: 44)
+                .background(Color.white, in: Circle())
 
-                flyoutRow(icon: "chevron.left",           label: L("common.back"))
-                menuDivider
-                flyoutRow(icon: "star",                   label: L("articleReader.sideMenu.addFavorite"))
-                flyoutRow(icon: "speaker.wave.2",         label: L("articleReader.sideMenu.startReadAloud"))
-                flyoutRow(icon: "textformat.size",        label: L("articleReader.sideMenu.appearance"))
-                    .tourAnchor("menuAppearance")
-                flyoutRow(icon: "magnifyingglass",        label: L("articleReader.sideMenu.find"))
-                menuDivider
-                flyoutRow(icon: "square.and.arrow.up",    label: L("articleReader.sideMenu.share"))
-                flyoutRow(icon: "safari",                 label: L("articleReader.sideMenu.openInBrowser"))
-                flyoutRow(icon: "link",                   label: L("articleReader.sideMenu.copyLink"))
-                flyoutRow(icon: "link.badge.plus",        label: L("articleReader.sideMenu.publicLink"))
-                menuDivider
-                flyoutRow(icon: "archivebox",             label: L("articleReader.sideMenu.archive"))
-                flyoutRow(icon: "tag",                    label: L("articleReader.sideMenu.editTags"))
+            VStack(spacing: 0) {
+                row(icon: "star",           label: L("articleReader.topMenu.favorite"))
+                row(icon: "magnifyingglass", label: L("articleReader.sideMenu.find"))
+                row(icon: "speaker.wave.2", label: L("articleReader.sideMenu.startReadAloud"))
+                row(icon: "tag",            label: L("articleReader.sideMenu.editTags"))
                     .tourAnchor("menuTags")
-                flyoutRow(icon: "bell",                   label: L("articleReader.sideMenu.setReminder"))
+                row(icon: "bell",           label: L("articleReader.sideMenu.setReminder"))
                     .tourAnchor("menuReminders")
-                menuDivider
-                flyoutRow(icon: "exclamationmark.bubble", label: L("articleReader.sideMenu.reportArticle"))
-                    .tourAnchor("menuReport")
-                menuDivider
-                flyoutRow(icon: "trash",                  label: L("common.delete"), tint: .red)
-
-                Spacer()
+                row(icon: "textformat.size", label: L("articleReader.topMenu.appearance"))
+                    .tourAnchor("menuAppearance")
+                Divider().padding(.horizontal, 18).padding(.vertical, 2)
+                row(icon: "trash",          label: L("common.delete"), tint: .red)
             }
-            .frame(width: 290)
-            .background(Color(.systemBackground))
-            .overlay(alignment: .leading) { Color(.separator).frame(width: 0.5) }
-            .tourAnchor("rightFlyout")
-            .offset(x: slideOffset)
+            .padding(.vertical, 8)
+            .frame(width: 280)
+            .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 26))
+            .shadow(color: .black.opacity(0.3), radius: 20, y: 8)
+            .tourAnchor("readerMenu")
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.top, safeTop + 3)
+        .padding(.trailing, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         .ignoresSafeArea()
-        // Start visible (slideOffset = 0) so anchor rects are correct immediately and
-        // no dim flash occurs on the next step. Loop: pause → slide out → slide back in.
-        .task {
-            guard animated else { return }
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2.5))
-                withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) {
-                    slideOffset = 290
-                }
-                try? await Task.sleep(for: .seconds(0.8))
-                withAnimation(.spring(response: 0.52, dampingFraction: 0.84)) {
-                    slideOffset = 0
-                }
-            }
-        }
     }
 
-    @ViewBuilder
-    private func flyoutRow(icon: String, label: String, tint: Color? = nil) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: icon)
-                .font(.system(size: 16))
-                .foregroundStyle(tint ?? .primary)
-                .frame(width: 22, alignment: .center)
-            Text(label).font(.subheadline).foregroundStyle(tint ?? .primary)
+    private func row(icon: String, label: String, tint: Color? = nil) -> some View {
+        HStack {
+            Text(label).font(.subheadline)
             Spacer()
+            Image(systemName: icon).font(.system(size: 16))
         }
+        .foregroundStyle(tint ?? .primary)
         .padding(.horizontal, 18)
-        // Knapp gehalten, damit alle Zeilen auch auf dem iPhone SE Platz haben.
         .padding(.vertical, 10)
-    }
-
-    private var menuDivider: some View {
-        Divider().padding(.horizontal, 18).padding(.vertical, 2)
     }
 }
 
@@ -555,8 +524,7 @@ private struct DemoRightFlyout: View {
 
 private struct DemoReaderView: View {
     let showHighlights: Bool
-    var showFlyout: Bool = true
-    var flyoutAnimated: Bool = false
+    var showMenu: Bool = true
 
     /// Dieselbe Akzentfarbe wie im Reader: Kopffläche und Tonstufen.
     @AppStorage("merlin_accent_progress_color") private var accentColorHex: String = "#FF3B30"
@@ -621,15 +589,15 @@ private struct DemoReaderView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(Color(.systemBackground))
 
-            // Untere Leiste wie `ArticleReaderView.bottomBar` (liegt unter dem Lesemenü).
+            // Untere Leiste wie `ArticleReaderView.bottomBar`.
             if !showHighlights {
                 demoBottomBar
             }
 
-            // Right flyout visible in reader phase, hidden for highlights.
-            // Omitted when showFlyout is false (flyout rendered above the dim instead).
-            if showFlyout && !showHighlights {
-                DemoRightFlyout(animated: flyoutAnimated)
+            // Lesemenü in der Reader-Phase; fehlt, wenn showMenu false ist
+            // (es liegt dann über dem Dimmer oder die untere Leiste ist dran).
+            if showMenu && !showHighlights {
+                DemoReaderMenu()
             }
         }
         .ignoresSafeArea()
@@ -669,7 +637,7 @@ private struct DemoReaderView: View {
             }
             .foregroundStyle(onAccent)
             .padding(.horizontal, 20)
-            .padding(.top, safeTop + 28)
+            .padding(.top, safeTop + 71)
             .padding(.bottom, 22)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(accent)
@@ -699,19 +667,23 @@ private struct DemoReaderView: View {
         let icons = ["chevron.left", "archivebox.fill", "scroll", "square.and.arrow.up"]
         return HStack(spacing: 0) {
             ForEach(icons.indices, id: \.self) { i in
-                if i > 0 {
-                    onAccent.opacity(0.25).frame(width: 0.5)
-                }
-                Image(systemName: icons[i])
+                let icon = Image(systemName: icons[i])
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(onAccent)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if icons[i] == "square.and.arrow.up" {
+                    icon.tourAnchor("dockShare")
+                } else {
+                    icon
+                }
             }
         }
-        .frame(height: 54)
+        .padding(.horizontal, 8)
+        .frame(height: 58)
+        .background(accent.opacity(0.97), in: Capsule())
         .tourAnchor("readerBottomBar")
-        .padding(.bottom, safeBottom)
-        .background(accent.opacity(0.97))
+        .padding(.horizontal, 20)
+        .padding(.bottom, max(safeBottom - 10, 12))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
     }
 
@@ -935,9 +907,9 @@ struct OnboardingTourView: View {
                         .allowsHitTesting(false)
                 }
 
-                // Layer 2d – right flyout panel above dim (Reader Menu step only).
-                if step.phase == .reader, step.anchorKey == "rightFlyout" {
-                    DemoRightFlyout(animated: true)
+                // Layer 2d – reader menu above dim (Reader Menu step only).
+                if step.phase == .reader, step.anchorKey == "readerMenu" {
+                    DemoReaderMenu()
                         .allowsHitTesting(false)
                 }
 
@@ -1105,12 +1077,12 @@ struct OnboardingTourView: View {
             DemoRowSwipe()
 
         case .reader:
-            // Lesemenü statisch im Hintergrund, außer es liegt animiert über
-            // dem Dimmer (Schritt Lesemenü) oder die untere Leiste ist dran.
+            // Lesemenü im Hintergrund, außer es liegt über dem Dimmer
+            // (Schritt Lesemenü) oder die untere Leiste ist dran.
             DemoReaderView(showHighlights: false,
-                           showFlyout: step.anchorKey != "rightFlyout"
-                               && step.anchorKey != "readerBottomBar",
-                           flyoutAnimated: false)
+                           showMenu: step.anchorKey != "readerMenu"
+                               && step.anchorKey != "readerBottomBar"
+                               && step.anchorKey != "dockShare")
 
         case .highlights:
             DemoReaderView(showHighlights: true)
@@ -1126,8 +1098,8 @@ struct OnboardingTourView: View {
 
         switch step.phase {
         case .reader, .highlights:
-            if step.anchorKey == "rightFlyout" {
-                // Full-screen dim — flyout panel is rendered above this in the ZStack.
+            if step.anchorKey == "readerMenu" {
+                // Full-screen dim — menu is rendered above this in the ZStack.
                 Color.black.opacity(dimOpacity).ignoresSafeArea()
             } else if let r = rect {
                 ZStack {

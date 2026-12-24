@@ -2237,7 +2237,6 @@ struct ArticleReaderView: View {
     /// Timer, Abgreifen und Zustand der Zitat-Ansicht (siehe `QuoteMode.swift`).
     @State private var quote = QuoteModeController()
     @State private var progressEdge:  ProgressEdge = PreferencesStore.shared.progressEdge
-    @State private var showSideMenu      = false
     // Suche im Artikel (siehe `findBar`)
     @State private var findActive        = false
     @State private var findQuery         = ""
@@ -2255,7 +2254,6 @@ struct ArticleReaderView: View {
     @State private var safeAreaTop:    CGFloat = 0
     @State private var safeAreaBottom: CGFloat = 0
     @State private var localIsFavorite: Bool = false
-    @State private var localIsArchived: Bool = false
     /// Lokal (nicht persistiert) — Nutzer hat die Paywall-Warnung für diese Ansicht weggewischt.
     @State private var paywallBannerDismissed = false
     @State private var showSiteCredentialsSheet = false
@@ -2735,25 +2733,6 @@ struct ArticleReaderView: View {
                 articleScrollView
             }
 
-            // MARK: Right-edge swipe zone – invisible strip that opens the side menu
-            HStack(spacing: 0) {
-                Spacer()
-                Color.clear
-                    .frame(width: 28)
-                    .contentShape(Rectangle())
-                    .gesture(
-                        DragGesture(minimumDistance: 15, coordinateSpace: .local)
-                            .onChanged { val in
-                                if !showSideMenu && val.translation.width < -15 {
-                                    withAnimation(.spring(response: 0.32, dampingFraction: 0.88)) {
-                                        showSideMenu = true
-                                    }
-                                }
-                            }
-                    )
-            }
-            .ignoresSafeArea()
-
             // MARK: Reading progress bar (edge configurable in Settings)
             if progressEdge != .off && !quote.isActive {
                 GeometryReader { geo in
@@ -2877,38 +2856,8 @@ struct ArticleReaderView: View {
                 .ignoresSafeArea()
             }
 
-            // MARK: Side menu – scrim + drawer
-            if showSideMenu {
-                Color.black.opacity(0.38)
-                    .ignoresSafeArea()
-                    .onTapGesture {
-                        withAnimation(.spring(response: 0.32, dampingFraction: 0.88)) {
-                            showSideMenu = false
-                        }
-                    }
-                    .transition(.opacity)
-
-                HStack(spacing: 0) {
-                    Spacer()
-                    sideMenuDrawer
-                        .frame(width: 300)
-                        .ignoresSafeArea(edges: .vertical)
-                        .gesture(
-                            DragGesture(minimumDistance: 15, coordinateSpace: .local)
-                                .onEnded { val in
-                                    if val.translation.width > 15 {
-                                        withAnimation(.spring(response: 0.32, dampingFraction: 0.88)) {
-                                            showSideMenu = false
-                                        }
-                                    }
-                                }
-                        )
-                }
-                .transition(.move(edge: .trailing))
-            }
         }
         .animation(.easeInOut(duration: 0.3),  value: piperTTS.hasContent)
-        .animation(.spring(response: 0.32, dampingFraction: 0.88), value: showSideMenu)
         // Geänderte Darstellung lädt die Reader-HTML neu; die JS-Referenz auf die aktive
         // YouTube-Karte geht dabei verloren, das Overlay hätte keine Position mehr.
         .onChange(of: appearanceKey) { _, _ in youtubePlayerState = nil }
@@ -2941,7 +2890,6 @@ struct ArticleReaderView: View {
         }
         .onAppear {
             localIsFavorite = article.isFavorite
-            localIsArchived = article.isArchived
         }
         .onDisappear {
             persistScrollProgress(flush: true)
@@ -3062,7 +3010,7 @@ struct ArticleReaderView: View {
     }
 
     /// Archiviert den aktuellen Artikel aus dem PaywallSubscribeBanner heraus und schliesst den
-    /// Reader danach, analog zum "Archivieren"-Eintrag im Seitenmenü (siehe dort).
+    /// Reader danach, analog zum Archivieren-Button im Dock.
     private func archiveFromPaywallBanner() {
         let snapshot = current
         guard !snapshot.isArchived else { return }
@@ -3129,17 +3077,6 @@ struct ArticleReaderView: View {
         case .dark:   return Color(white: 0.20)                           // elevated dark grey
         case .light:  return .white
         case .auto:   return isDark ? Color(white: 0.20) : .white
-        }
-    }
-
-    /// Separator colour between bottom-bar buttons, harmonised with the reader theme.
-    private var readerSeparatorColor: Color {
-        let isDark = (theme == .dark) || (theme == .auto && colorScheme == .dark)
-        switch theme {
-        case .sepia:  return Color(red: 0.682, green: 0.588, blue: 0.471).opacity(0.45)
-        case .dark:   return Color.white.opacity(0.10)
-        case .light:  return Color.black.opacity(0.10)
-        case .auto:   return isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.10)
         }
     }
 
@@ -3560,199 +3497,6 @@ struct ArticleReaderView: View {
         return nil
     }
 
-    // MARK: – Side menu drawer
-
-    private var sideMenuDrawer: some View {
-        VStack(spacing: 0) {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 0) {
-                // Platz für Dynamic Island / Notch
-                Color.clear.frame(height: safeAreaTop)
-
-                // ── Navigation ────────────────────────────────────────────────
-                menuRow(icon: "chevron.left", label: L("common.back")) {
-                    showSideMenu = false
-                    dismiss()
-                }
-
-                menuDivider
-
-                // ── Aktionen ──────────────────────────────────────────────────
-                menuRow(
-                    icon: localIsFavorite ? "star.fill" : "star",
-                    label: localIsFavorite ? L("articleReader.sideMenu.removeFavorite") : L("articleReader.sideMenu.addFavorite"),
-                    tint: localIsFavorite ? .yellow : readerFgColor
-                ) {
-                    toggleFavorite()
-                }
-
-                // TTS läuft über denselben Proxy-Endpunkt auf Nextcloud und
-                // merlin-server (siehe MerlinAPI.ttsStreamURL()).
-                // PDF-Artikel haben keinen Text (Vorlesen) und keine Schrift-/Theme-Einstellungen.
-                if !current.isPDF {
-                    menuRow(
-                        icon: piperTTS.hasContent ? "speaker.wave.2.fill" : "speaker.wave.2",
-                        label: piperTTS.hasContent ? L("articleReader.sideMenu.stopReadAloud") : L("articleReader.sideMenu.startReadAloud"),
-                        tint: piperTTS.hasContent ? .accentColor : readerFgColor
-                    ) {
-                        toggleReadAloud()
-                        showSideMenu = false
-                    }
-
-                    menuRow(icon: "textformat.size", label: L("articleReader.sideMenu.appearance")) {
-                        showSideMenu = false
-                        showAppearance = true
-                    }
-                }
-
-                if canFind {
-                    menuRow(icon: "magnifyingglass", label: L("articleReader.sideMenu.find")) {
-                        showSideMenu = false
-                        openFind()
-                    }
-                }
-
-                menuDivider
-
-                // ── Teilen & Links ────────────────────────────────────────────
-                // Datei-Einträge teilen die Datei selbst, sonst den Link.
-                ArticleShareLink(article: current) {
-                    menuRowContent(icon: "square.and.arrow.up", label: L("articleReader.sideMenu.share"))
-                }
-                .simultaneousGesture(TapGesture().onEnded {
-                    showSideMenu = false
-                })
-
-                if let url = URL(string: current.url) {
-                    menuRow(icon: "safari", label: L("articleReader.sideMenu.openInBrowser")) {
-                        showSideMenu = false
-                        UIApplication.shared.open(url)
-                    }
-
-                    menuRow(icon: "link", label: L("articleReader.sideMenu.copyLink")) {
-                        UIPasteboard.general.string = current.url
-                        showSideMenu = false
-                    }
-
-                    menuRow(icon: "link.badge.plus", label: L("articleReader.sideMenu.publicLink")) {
-                        showSideMenu = false
-                        showShareLinkSheet = true
-                    }
-
-                    if comments.isAvailable {
-                        let count = comments.totalCount
-                        menuRow(icon: "text.bubble",
-                                label: count > 0
-                                    ? String(format: L("articleReader.comments.countLabel"), count)
-                                    : L("articleReader.comments.title")) {
-                            showSideMenu = false
-                            commentFocus = CommentFocus(highlightId: nil, quote: nil)
-                        }
-                    }
-                }
-
-                menuDivider
-
-                // ── Archiv & Tags ─────────────────────────────────────────────
-                menuRow(
-                    icon: localIsArchived ? "tray.and.arrow.up" : "archivebox",
-                    label: localIsArchived ? L("articleReader.sideMenu.moveToReadingList") : L("articleReader.sideMenu.archive")
-                ) {
-                    let snapshot = current
-                    localIsArchived = !snapshot.isArchived
-                    showSideMenu = false
-                    Task { await viewModel.toggleArchive(snapshot) }
-                    if !snapshot.isArchived { dismiss() }
-                }
-
-                menuRow(icon: "tag", label: L("articleReader.sideMenu.editTags")) {
-                    showSideMenu = false
-                    showTagSheet = true
-                }
-
-                if current.fileId != nil {
-                    menuRow(icon: "pencil", label: L("fileRename.menu")) {
-                        showSideMenu = false
-                        renameArticle = current
-                    }
-                }
-
-                menuRow(
-                    icon: articleReminder != nil ? "bell.fill" : "bell",
-                    label: articleReminder != nil ? L("articleReader.sideMenu.editReminder") : L("articleReader.sideMenu.setReminder"),
-                    tint: articleReminder != nil ? .orange : readerFgColor
-                ) {
-                    showSideMenu = false
-                    showReminderSheet = true
-                }
-
-                menuDivider
-
-                // ── Melden ────────────────────────────────────────────────────
-                menuRow(icon: "exclamationmark.bubble", label: L("articleReader.sideMenu.reportArticle")) {
-                    showSideMenu = false
-                    openReport()
-                }
-
-                menuDivider
-
-                // ── Löschen (destruktiv) ──────────────────────────────────────
-                menuRow(icon: "trash", label: L("common.delete"), tint: .red) {
-                    showSideMenu = false
-                    deleteArticle()
-                }
-
-            }
-            .padding(.top, 8)
-            .padding(.bottom, safeAreaBottom + 14)
-        }
-        } // VStack
-        .background(readerBgColor)
-        .frame(maxHeight: .infinity)
-        .overlay(alignment: .leading) {
-            readerSeparatorColor.frame(width: 0.5)
-        }
-    }
-
-    /// Einzelne Zeile im Seitenmenü mit Icon + Label.
-    @ViewBuilder
-    private func menuRow(
-        icon: String,
-        label: String,
-        tint: Color? = nil,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            menuRowContent(icon: icon, label: label, tint: tint)
-        }
-        .buttonStyle(.plain)
-    }
-
-    /// Layout-Inhalt einer Menü-Zeile (auch als ShareLink-Label verwendbar).
-    @ViewBuilder
-    private func menuRowContent(icon: String, label: String, tint: Color? = nil) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: icon)
-                .font(.system(size: 17))
-                .foregroundStyle(tint ?? readerFgColor)
-                .frame(width: 26, alignment: .center)
-            Text(label)
-                .font(.body)
-                .foregroundStyle(tint ?? readerFgColor)
-            Spacer()
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
-        .contentShape(Rectangle())
-    }
-
-    private var menuDivider: some View {
-        readerSeparatorColor
-            .frame(height: 0.5)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 4)
-    }
-
     // MARK: – Schwebender Button oben (Artikelaktionen) und Teilen-Menü
 
     /// Wie die untere Leiste: beim Runterscrollen weg, beim Hochscrollen und am
@@ -3880,6 +3624,30 @@ struct ArticleReaderView: View {
             Label(articleReminder != nil ? L("articleReader.sideMenu.editReminder") : L("articleReader.sideMenu.setReminder"),
                   systemImage: articleReminder != nil ? "bell.fill" : "bell")
         }
+        // PDF-Artikel haben keine Schrift-/Theme-Einstellungen.
+        if !current.isPDF {
+            Button {
+                showAppearance = true
+            } label: {
+                Label(L("articleReader.topMenu.appearance"), systemImage: "textformat.size")
+            }
+        }
+        // Das Dock archiviert nur; zurück in die Leseliste geht es hier.
+        if current.isArchived {
+            Button {
+                let snapshot = current
+                Task { await viewModel.toggleArchive(snapshot) }
+            } label: {
+                Label(L("articleReader.sideMenu.moveToReadingList"), systemImage: "tray.and.arrow.up")
+            }
+        }
+        if current.fileId != nil {
+            Button {
+                renameArticle = current
+            } label: {
+                Label(L("fileRename.menu"), systemImage: "pencil")
+            }
+        }
         Divider()
         Button(role: .destructive) {
             deleteArticle()
@@ -3888,7 +3656,7 @@ struct ArticleReaderView: View {
         }
     }
 
-    // MARK: – Aktionen (Seitenmenü und obere Buttons)
+    // MARK: – Aktionen
 
     private func toggleFavorite() {
         let snapshot = current
@@ -3964,7 +3732,7 @@ struct ArticleReaderView: View {
 
     // MARK: – Suche im Artikel
     //
-    // Einstieg über das Seitenmenü („Im Artikel suchen“) – dort, wo auch
+    // Einstieg über das Menü oben rechts („Im Artikel suchen“) – dort, wo auch
     // Vorlesen und Erscheinungsbild liegen, in Hoch- und Querformat gleich –
     // oder ⌘F mit Hardware-Tastatur. Die Leiste schwebt oben über dem Text,
     // damit sie die Tastatur nicht verdeckt und die bottomBar bleibt, wie sie
@@ -4260,7 +4028,7 @@ struct ArticleReaderView: View {
         }
     }
 
-    /// PDF-Artikel haben keine Schrift-/Theme-Einstellungen (wie im Seitenmenü);
+    /// PDF-Artikel haben keine Schrift-/Theme-Einstellungen (wie im Menü oben);
     /// Freihand-Lesen nur, wenn im Erscheinungsbild eingeschaltet.
     private var landscapeActions: [LandscapeAction] {
         LandscapeAction.allCases.filter {
@@ -4516,7 +4284,7 @@ struct ArticleReaderView: View {
     /// Sheets, Menüs, Suche, Overlays oder App nicht im Vordergrund: kein
     /// Freihand-Scrollen und keine Zitat-Ansicht.
     private var readerBusy: Bool {
-        showAppearance || showSideMenu || findActive
+        showAppearance || findActive
             || lightboxState != nil || youtubePlayerState != nil || eventSuggestion != nil
             || showTagSheet || commentFocus != nil || tappedLinkURL != nil
             || showReportSheet || showShareLinkSheet || showSiteCredentialsSheet
