@@ -1850,7 +1850,7 @@ guard message.name == "highlights",
                 let aid = articleId
 
                 if let highlightId = Int(rawId) {
-                    Task {
+                    Task { [weak self] in
                         do {
                             try await MerlinAPI.shared.deleteHighlight(highlightId)
                             await HighlightCacheService.shared.remove(id: highlightId, articleId: aid)
