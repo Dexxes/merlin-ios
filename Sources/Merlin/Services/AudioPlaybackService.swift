@@ -54,6 +54,7 @@ final class AudioPlaybackService: NSObject, ObservableObject {
     private var pendingSeek: Double?
     private var nowPlayingArtwork: MPMediaItemArtwork?
     private var wantsToPlay = false
+    private var pausedAt: Date?
 
     override init() {
         super.init()
@@ -79,7 +80,9 @@ final class AudioPlaybackService: NSObject, ObservableObject {
         variants         = source.variants
         selectedVariant  = source.defaultIndex
         errorMessage     = nil
-        elapsed          = PreferencesStore.shared.savedAudioPosition(for: article.id)
+        elapsed          = MediaPositionStore.position(for: article)
+        lastPersistedAt  = elapsed
+        pausedAt         = .distantPast
         duration         = 0
         nowPlayingArtwork = Self.artwork(for: coverURL)
 
@@ -95,13 +98,41 @@ final class AudioPlaybackService: NSObject, ObservableObject {
         player.rate = rate
         isPlaying = true
         updateNowPlaying()
+        adoptNewerPosition()
+    }
+
+    /// Nach längerer Pause (oder beim ersten Start): inzwischen kann auf einem anderen Gerät
+    /// weitergehört worden sein - dann dorthin springen.
+    private func adoptNewerPosition() {
+        guard let id = currentArticleId,
+              let pausedAt, Date().timeIntervalSince(pausedAt) > 30 else { return }
+        self.pausedAt = nil
+        Task {
+            guard let position = await MediaPositionStore.newerServerPosition(for: id),
+                  currentArticleId == id else { return }
+            jump(to: position)
+        }
+    }
+
+    /// Synchron, damit im Task oben nicht die `async`-Variante von `seek` greift.
+    private func jump(to position: Double) {
+        elapsed = position
+        lastPersistedAt = position
+        if pendingSeek != nil || player?.currentItem?.status != .readyToPlay {
+            pendingSeek = position
+        } else {
+            player?.seek(to: CMTime(seconds: position, preferredTimescale: 600),
+                         toleranceBefore: .zero, toleranceAfter: .zero)
+        }
+        updateNowPlaying()
     }
 
     func pause() {
         wantsToPlay = false
         player?.pause()
         isPlaying = false
-        persistPosition()
+        pausedAt = Date()
+        persistPosition(flush: true)
         updateNowPlaying()
     }
 
@@ -142,7 +173,7 @@ final class AudioPlaybackService: NSObject, ObservableObject {
     }
 
     func stop() {
-        persistPosition()
+        persistPosition(flush: true)
         teardownPlayer()
         currentArticleId = nil
         title = ""
@@ -216,7 +247,8 @@ final class AudioPlaybackService: NSObject, ObservableObject {
     // MARK: – Player callbacks
 
     private func handleTick(_ seconds: Double) {
-        guard seconds.isFinite else { return }
+        // Vor dem Sprung an die gemerkte Stelle meldet der Player 0 - nicht übernehmen.
+        guard seconds.isFinite, pendingSeek == nil else { return }
         elapsed = seconds
         // Alle ~5 s die Position sichern, damit sie auch bei App-Kill erhalten bleibt.
         if abs(seconds - lastPersistedAt) >= 5 {
@@ -274,17 +306,24 @@ final class AudioPlaybackService: NSObject, ObservableObject {
         wantsToPlay = false
         isPlaying = false
         elapsed = 0
-        PreferencesStore.shared.saveAudioPosition(0, for: currentArticleId ?? 0)
+        if let id = currentArticleId {
+            MediaPositionStore.save(0, duration: duration, for: id, flush: true)
+        }
+        lastPersistedAt = 0
+        pausedAt = Date()
         player?.seek(to: .zero)
         updateNowPlaying()
     }
 
-    private func persistPosition() {
-        guard let id = currentArticleId else { return }
+    private func persistPosition(flush: Bool = false) {
+        // Unveränderten Stand nicht neu stempeln: sonst überschriebe er einen neueren eines
+        // anderen Geräts.
+        guard let id = currentArticleId, abs(elapsed - lastPersistedAt) >= 1 else {
+            if flush { ProgressSyncQueue.media.flush() }
+            return
+        }
         lastPersistedAt = elapsed
-        // Fast am Ende → beim nächsten Mal von vorn.
-        let nearEnd = duration > 0 && elapsed > duration - 5
-        PreferencesStore.shared.saveAudioPosition(nearEnd ? 0 : elapsed, for: id)
+        MediaPositionStore.save(elapsed, duration: duration, for: id, flush: flush)
     }
 
     // MARK: – Audio session
