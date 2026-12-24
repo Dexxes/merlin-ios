@@ -477,3 +477,6 @@
 "tts.step.preparingText" = "Preparing text …";
 "tts.step.sendingText" = "Sending text to the voice model …";
 "youtube.serverNotConfigured" = "Server not configured";
+"cardView.tags.empty" = "No tags yet.";
+"onboarding.cardControls.title" = "Controls";
+"onboarding.cardControls.body" = "Top left: filter, reminders and settings (switch between list and card view and restart this tour there). Top right: search and add. At the bottom you switch between text, video, audio and files, pick the view and open your tags. The buttons hide while you scroll.";

@@ -66,15 +66,10 @@ private func makeTourSteps(retentionBody: String, isCardView: Bool,
              body: L("onboarding.step2.body"),
              phase: .list, anchorKey: "plusButton"),
 
-    TourStep(systemImage: "sidebar.left",
-             title: L("onboarding.step3.title"),
-             body: L("onboarding.step3.body"),
-             phase: .leftFlyout, anchorKey: "leftFlyout"),
-
-    TourStep(systemImage: "rectangle.grid.2x2",
-             title: L("onboarding.step4.title"),
-             body: L("onboarding.step4.body"),
-             phase: .leftFlyout, anchorKey: "menuViewToggle"),
+    TourStep(systemImage: "circle.grid.2x1",
+             title: L("onboarding.cardControls.title"),
+             body: L("onboarding.cardControls.body"),
+             phase: .list, anchorKey: nil),
 
     TourStep(systemImage: "square.and.arrow.up",
              title: L("onboarding.step6.title"),
@@ -1029,6 +1024,11 @@ struct OnboardingTourView: View {
     @State private var debugNavViews: [(type: String, frame: CGRect)] = []
 
     private func refreshPlusButton() {
+        // Kartenansicht: „+“ schwebt als Glas-Knopf und meldet seinen Rahmen selbst.
+        if let frame = LiveTourAnchors.plusButton {
+            plusButtonFrame = frame
+            return
+        }
         guard let window = UIApplication.shared.connectedScenes
             .compactMap({ $0 as? UIWindowScene })
             .first?.windows.first(where: { $0.isKeyWindow })

@@ -26,6 +26,15 @@ struct ArticleListView: View {
     @State private var showTour = false
     /// Einmaliger Löschfrist-Hinweis für Nutzer, die die Tour schon kennen.
     @State private var showRetentionNotice = false
+    // Schwebende Bedienelemente (CardViewChrome.swift), Karten- und Listenansicht.
+    @State private var chromeVisible = true
+    /// Scroll-Position, ab der die nächste Richtungsänderung zählt.
+    @State private var chromeAnchorOffset: CGFloat = 0
+    @State private var isCardSearchActive = false
+    @FocusState private var cardSearchFocused: Bool
+    @State private var statusBarHeight: CGFloat = 0
+    @State private var showReminders = false
+    @State private var showTagSheet = false
 
     var body: some View {
         NavigationStack {
@@ -38,80 +47,28 @@ struct ArticleListView: View {
                     if isCardView { articleGrid } else { articleList }
                 }
             }
-            .navigationTitle(viewModel.selectedFilter.label)
-            .navigationBarTitleDisplayMode(.inline)
-            // placement: .always verhindert, dass die Suchleiste beim Scrollen
-            // ein-/ausklappt (Standardverhalten bei .automatic). Dieses dynamische
-            // Ein-/Ausblenden kollidiert mit der Positionsberechnung von
-            // .refreshable, wodurch der Ladeindikator beim Pull-to-Refresh
-            // zunächst über der Suchleiste erscheint und dann darunter springt.
-            .searchable(
-                text: Bindable(viewModel).searchQuery,
-                placement: .navigationBarDrawer(displayMode: .always),
-                prompt: Text(L("articleList.searchPlaceholder"))
-            )
-            .toolbar {
-                // Logo + filter name as custom navigation title
-                ToolbarItem(placement: .principal) {
-                    HStack(spacing: 6) {
-                        // Transparentes Logo statt App-Icon: das Icon hat seit dem
-                        // App-Store-Upload einen lila Hintergrund.
-                        if let url = Bundle.module.url(forResource: "merlin-logo", withExtension: "png"),
-                           let uiImage = UIImage(contentsOfFile: url.path) {
-                            Image(uiImage: uiImage)
-                                .resizable()
-                                .interpolation(.none)
-                                .frame(width: 26, height: 26)
-                                .clipShape(RoundedRectangle(cornerRadius: 6))
-                        }
-                        if let tagName = viewModel.selectedTagName {
-                            Label(tagName, systemImage: "tag.fill")
-                                .font(.headline)
-                        } else {
-                            Text(viewModel.selectedFilter.label)
-                                .font(.headline)
-                        }
-                    }
-                }
-
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        // In der Einzel-Tag-Ansicht übernimmt derselbe Button die
-                        // Archiv-Sichtbarkeit für diesen Tag statt des Tag-Filter-Sheets
-                        // (das dort keinen Sinn ergibt, da bereits auf einen Tag gefiltert ist).
-                        if viewModel.selectedTagId != nil {
-                            viewModel.showArchivedInTagView.toggle()
-                            Task { await viewModel.load() }
-                        } else {
-                            showTagFilter = true
-                        }
-                    } label: {
-                        ZStack(alignment: .topTrailing) {
-                            Image(systemName: viewModel.selectedTagId != nil
-                                  ? (viewModel.showArchivedInTagView ? "eye" : "eye.slash")
-                                  : "eye.slash")
-                                .font(.system(size: 16))
-                            if viewModel.selectedTagId == nil, !viewModel.excludedTagIds.isEmpty {
-                                Text("\(viewModel.excludedTagIds.count)")
-                                    .font(.system(size: 9, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 3)
-                                    .padding(.vertical, 1)
-                                    .background(.blue, in: Capsule())
-                                    .offset(x: 8, y: -6)
-                            }
-                        }
-                    }
-                }
-
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        showAddSheet = true
-                    } label: {
-                        Image(systemName: "plus")
-                    }
+            .overlay(alignment: .top) {
+                cardStatusBarFade
+            }
+            .overlay(alignment: .top) {
+                cardTopChrome
+            }
+            .overlay(alignment: .bottom) {
+                if !cardSearchFocused, CredentialsStore.shared.isConfigured {
+                    CardViewBottomBar(viewModel: viewModel) { showTagSheet = true }
+                        .padding(.bottom, 8)
+                        .offset(y: chromeVisible ? 0 : 140)
+                        .opacity(chromeVisible ? 1 : 0)
+                        .allowsHitTesting(chromeVisible)
+                        .transition(.opacity)
                 }
             }
+            .navigationTitle(viewModel.selectedFilter.label)
+            .navigationBarTitleDisplayMode(.inline)
+            // Keine Navigationsleiste: schwebende Glas-Knöpfe (cardTopChrome /
+            // CardViewBottomBar) in Karten- und Listenansicht, auch statt des
+            // früheren Seitenmenüs und der Suchleiste (.searchable).
+            .toolbar(.hidden, for: .navigationBar)
             .task {
                 if viewModel.articles.isEmpty {
                     await viewModel.load()
@@ -121,7 +78,12 @@ struct ArticleListView: View {
                 }
             }
             .onChange(of: viewModel.selectedFilter) { _, _ in
+                showChrome()
                 Task { await viewModel.load() }
+            }
+            .onChange(of: isCardView) { _, _ in
+                showChrome()
+                closeCardSearch()
             }
             .onChange(of: scenePhase) { old, new in
                 // Reload whenever the app comes back from the background / a task
@@ -233,7 +195,12 @@ struct ArticleListView: View {
         .onChange(of: audio.isPlaying) { _, playing in
             if playing, piperTTS.isPlaying { piperTTS.pause() }
         }
-        .listFlyout(viewModel: viewModel)
+        .sheet(isPresented: $showReminders) { RemindersView() }
+        .sheet(isPresented: $showTagSheet) {
+            TagNavigationSheet(viewModel: viewModel)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
         .overlay {
             if showTour {
                 OnboardingTourView(isPresented: $showTour)
@@ -242,6 +209,9 @@ struct ArticleListView: View {
             }
         }
         .onAppear {
+            statusBarHeight = UIApplication.shared.connectedScenes
+                .compactMap { $0 as? UIWindowScene }
+                .first?.windows.first?.safeAreaInsets.top ?? 0
             if !tourDone || developerMode { showTour = true }
             updateRetentionNotice()
         }
@@ -478,6 +448,10 @@ struct ArticleListView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        // Platz für die schwebenden Knöpfe oben und die Leiste unten.
+        .contentMargins(.top, 52, for: .scrollContent)
+        .hidesTopScrollEdgeEffect()
+        .contentMargins(.bottom, 72, for: .scrollContent)
         // Custom pull-to-refresh instead of .refreshable: the native UIRefreshControl
         // it produces still renders misplaced next to .searchable's search bar (the
         // iOS 26 SwiftUI bug noted on ArticleCardView's RowSwipeGesture), and there's
@@ -489,6 +463,11 @@ struct ArticleListView: View {
             max(0, -(geometry.contentOffset.y + geometry.contentInsets.top))
         } action: { _, newValue in
             cardPullDistance = newValue
+        }
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top
+        } action: { _, offset in
+            updateChromeVisibility(offset: offset)
         }
         .onChange(of: cardPullDistance) { _, newValue in
             if newValue >= cardRefreshThreshold, !cardRefreshTriggered, !viewModel.isLoading {
@@ -511,7 +490,7 @@ struct ArticleListView: View {
                 ProgressView()
                     .padding(10)
                     .background(.regularMaterial, in: Circle())
-                    .padding(.top, 8)
+                    .padding(.top, 60) // unter den schwebenden Knöpfen
                     .opacity(viewModel.isLoading ? 1 : min(1, cardPullDistance / cardRefreshThreshold))
                     .allowsHitTesting(false)
                     .transition(.opacity)
@@ -519,6 +498,231 @@ struct ArticleListView: View {
         }
         .animation(.easeInOut(duration: 0.2), value: viewModel.isLoading)
         .background(Color(.systemGroupedBackground))
+    }
+
+    // MARK: Schwebende Bedienelemente (Karten- und Listenansicht)
+
+    /// Filter-Knopf links; früher in der Navigationsleiste.
+    private func tagFilterTapped() {
+        // In der Einzel-Tag-Ansicht übernimmt derselbe Button die
+        // Archiv-Sichtbarkeit für diesen Tag statt des Tag-Filter-Sheets
+        // (das dort keinen Sinn ergibt, da bereits auf einen Tag gefiltert ist).
+        if viewModel.selectedTagId != nil {
+            viewModel.showArchivedInTagView.toggle()
+            Task { await viewModel.load() }
+        } else {
+            showTagFilter = true
+        }
+    }
+
+    private var tagFilterIcon: some View {
+        ZStack(alignment: .topTrailing) {
+            Image(systemName: viewModel.selectedTagId != nil
+                  ? (viewModel.showArchivedInTagView ? "eye" : "eye.slash")
+                  : "eye.slash")
+                .font(.system(size: 16))
+            if viewModel.selectedTagId == nil, !viewModel.excludedTagIds.isEmpty {
+                Text("\(viewModel.excludedTagIds.count)")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 3)
+                    .padding(.vertical, 1)
+                    .background(.blue, in: Capsule())
+                    .offset(x: 8, y: -6)
+            }
+        }
+    }
+
+    /// Oben: Filter links, Lupe und „+“ rechts; nach Tippen auf die Lupe
+    /// stattdessen das Suchfeld mit Schließen-Knopf.
+    private var cardTopChrome: some View {
+        HStack(spacing: 8) {
+            if isCardSearchActive {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(.secondary)
+                    TextField(L("articleList.searchPlaceholder"), text: Bindable(viewModel).searchQuery)
+                        .focused($cardSearchFocused)
+                        .submitLabel(.search)
+                        .autocorrectionDisabled()
+                        .onSubmit { cardSearchFocused = false }
+                    if !viewModel.searchQuery.isEmpty {
+                        Button {
+                            viewModel.searchQuery = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 14)
+                .frame(height: 44)
+                .floatingGlassCapsule()
+
+                Button { closeCardSearch() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .floatingGlassCircle()
+                .accessibilityLabel(L("common.close"))
+            } else {
+                // Filter, Erinnerungen und Einstellungen ersetzen hier das
+                // Seitenmenü. Das Zahnrad öffnet ein Menü, weil auch
+                // Ansichtswechsel und App-Tour aus dem Seitenmenü hier landen.
+                HStack(spacing: 0) {
+                    Button { tagFilterTapped() } label: {
+                        tagFilterIcon
+                            .frame(width: 46, height: 44)
+                            .contentShape(Rectangle())
+                    }
+
+                    chromeDivider
+
+                    Button { showReminders = true } label: {
+                        Image(systemName: "bell")
+                            .font(.system(size: 17, weight: .medium))
+                            .frame(width: 46, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(L("reminders.list.title"))
+
+                    chromeDivider
+
+                    Menu {
+                        Button { showSettings = true } label: {
+                            Label(L("common.settings"), systemImage: "gearshape")
+                        }
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.2)) { isCardView.toggle() }
+                        } label: {
+                            if isCardView {
+                                Label(L("navigationMenu.listView"), systemImage: "rectangle.grid.1x2")
+                            } else {
+                                Label(L("navigationMenu.cardView"), systemImage: "square.grid.2x2")
+                            }
+                        }
+                        Button {
+                            // Zurücksetzen löst onChange(of: tourDone) aus und zeigt die Tour.
+                            tourDone = false
+                        } label: {
+                            Label(L("navigationMenu.appTour"), systemImage: "questionmark.circle")
+                        }
+                    } label: {
+                        Image(systemName: "gearshape")
+                            .font(.system(size: 17, weight: .medium))
+                            .frame(width: 46, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(L("common.settings"))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.primary)
+                .floatingGlassCapsule()
+
+                Spacer(minLength: 0)
+
+                HStack(spacing: 0) {
+                    Button { openCardSearch() } label: {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 17, weight: .medium))
+                            .frame(width: 46, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(L("articleList.searchPlaceholder"))
+
+                    chromeDivider
+
+                    Button { showAddSheet = true } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 18, weight: .medium))
+                            .frame(width: 46, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(L("addArticle.title"))
+                    .onGeometryChange(for: CGRect.self) { proxy in
+                        proxy.frame(in: .global)
+                    } action: { frame in
+                        LiveTourAnchors.plusButton = frame
+                    }
+                    .onDisappear { LiveTourAnchors.plusButton = nil }
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.primary)
+                .floatingGlassCapsule()
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+        .offset(y: chromeVisible || isCardSearchActive ? 0 : -140)
+        .opacity(chromeVisible || isCardSearchActive ? 1 : 0)
+        .allowsHitTesting(chromeVisible || isCardSearchActive)
+    }
+
+    private var chromeDivider: some View {
+        Rectangle()
+            .fill(Color.secondary.opacity(0.35))
+            .frame(width: 0.5, height: 22)
+    }
+
+    /// Leichter Verlauf hinter der Statusleiste, damit Uhrzeit und Akku über
+    /// darunter durchscrollenden Karten lesbar bleiben.
+    private var cardStatusBarFade: some View {
+        LinearGradient(
+            colors: [Color(.systemGroupedBackground), Color(.systemGroupedBackground).opacity(0)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .frame(height: statusBarHeight + 8)
+        .offset(y: -statusBarHeight)
+        .allowsHitTesting(false)
+    }
+
+    private func openCardSearch() {
+        withAnimation(.easeInOut(duration: 0.2)) { isCardSearchActive = true }
+        DispatchQueue.main.async { cardSearchFocused = true }
+    }
+
+    private func closeCardSearch() {
+        guard isCardSearchActive else { return }
+        cardSearchFocused = false
+        viewModel.searchQuery = ""
+        withAnimation(.easeInOut(duration: 0.2)) { isCardSearchActive = false }
+    }
+
+    private func showChrome() {
+        guard !chromeVisible else { return }
+        withAnimation(.easeInOut(duration: 0.22)) { chromeVisible = true }
+    }
+
+    /// Runterscrollen blendet die schwebenden Elemente aus, Hochscrollen
+    /// wieder ein. Erst nach 24 pt in die neue Richtung, damit kleine
+    /// Zitterbewegungen nichts auslösen; ganz oben sind sie immer sichtbar.
+    private func updateChromeVisibility(offset: CGFloat) {
+        if offset <= 10 {
+            chromeAnchorOffset = offset
+            showChrome()
+            return
+        }
+        if chromeVisible {
+            if offset < chromeAnchorOffset {
+                chromeAnchorOffset = offset
+            } else if offset - chromeAnchorOffset > 24, !isCardSearchActive {
+                chromeAnchorOffset = offset
+                withAnimation(.easeInOut(duration: 0.22)) { chromeVisible = false }
+            }
+        } else {
+            if offset > chromeAnchorOffset {
+                chromeAnchorOffset = offset
+            } else if chromeAnchorOffset - offset > 24 {
+                chromeAnchorOffset = offset
+                showChrome()
+            }
+        }
     }
 
     private var articleList: some View {
@@ -547,6 +751,15 @@ struct ArticleListView: View {
             loadMoreFooter
         }
         .listStyle(.plain)
+        // Platz für die schwebenden Knöpfe oben und die Leiste unten.
+        .contentMargins(.top, 52, for: .scrollContent)
+        .hidesTopScrollEdgeEffect()
+        .contentMargins(.bottom, 72, for: .scrollContent)
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top
+        } action: { _, offset in
+            updateChromeVisibility(offset: offset)
+        }
         .refreshable { await viewModel.load() }
     }
 
