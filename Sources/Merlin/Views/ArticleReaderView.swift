@@ -2121,6 +2121,14 @@ private struct ScrollPositionRestorer: UIViewRepresentable {
 }
 
 
+// MARK: – Aufgeschobener Aufbau (siehe `ArticleReaderView.deferred`)
+
+private struct DeferredView<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View { content() }
+}
+
 // MARK: – Reader view
 
 struct ArticleReaderView: View {
@@ -2308,6 +2316,16 @@ struct ArticleReaderView: View {
 
     // MARK: – Content
 
+    /// Baut einen Teilbaum erst in seinem eigenen View-Update auf und hält
+    /// seinen Typ aus dem des Aufrufers heraus. Ohne das läuft beim Öffnen
+    /// eines Artikels der 1 MB große Main-Thread-Stack über: `body`, ScrollView
+    /// und Kopfbereich wurden ineinander aufgebaut, und die Swift-Laufzeit
+    /// löst dabei die tief verschachtelten View-Typen rekursiv auf. Große neue
+    /// Teile von `body` deshalb ebenso einhängen.
+    private func deferred<Content: View>(@ViewBuilder _ content: @escaping () -> Content) -> AnyView {
+        AnyView(DeferredView(content: content))
+    }
+
     /// Artikel (HTML, Hinweise): der äußere ScrollView besitzt das ganze Scrollen; Fortschritt,
     /// Positions-Wiederherstellung und das Ein-/Ausblenden der Leisten hängen an ihm.
     @ViewBuilder
@@ -2330,7 +2348,7 @@ struct ArticleReaderView: View {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
 
-                articleHeader
+                deferred { articleHeader }
 
                 if !current.isPDF, let source = audioSource {
                     audioPlayerCard(source: source)
@@ -2561,7 +2579,7 @@ struct ArticleReaderView: View {
         let metadata = current.fileId != nil ? current.content.flatMap(FileMetadataParser.parse) : nil
         return VStack(spacing: 0) {
             if showPDFHeader {
-                articleHeader
+                deferred { articleHeader }
                     .transition(.move(edge: .top).combined(with: .opacity))
                 if let metadata {
                     Button {
@@ -2730,7 +2748,7 @@ struct ArticleReaderView: View {
             if current.isPDF, let pdfURL = current.pdfSourceURL {
                 pdfReader(pdfURL)
             } else {
-                articleScrollView
+                deferred { articleScrollView }
             }
 
             // MARK: Reading progress bar (edge configurable in Settings)
@@ -2747,9 +2765,9 @@ struct ArticleReaderView: View {
             Group {
                 if #available(iOS 26.0, *) {
                     // spacing 0: die beiden Kapseln sollen nicht ineinanderfließen.
-                    GlassEffectContainer(spacing: 0) { bottomAreaStack }
+                    GlassEffectContainer(spacing: 0) { deferred { bottomAreaStack } }
                 } else {
-                    bottomAreaStack
+                    deferred { bottomAreaStack }
                 }
             }
             // Liquid Glass richtet sich nach dem colorScheme der Umgebung (System);
@@ -2770,10 +2788,7 @@ struct ArticleReaderView: View {
             }
 
             // MARK: Floating top button – Artikelaktionen
-            // AnyView hält den Typ der Menüs aus dem ohnehin riesigen Typ von
-            // `body` heraus: Zu tief verschachtelte View-Typen lassen die
-            // Swift-Laufzeit auf dem Gerät mit Stacküberlauf abstürzen.
-            AnyView(topButtons)
+            deferred { topButtons }
                 .environment(\.colorScheme, readerIsDark ? .dark : .light)
 
             // MARK: Highlight toolbar – docks to whichever screen edge (top or
