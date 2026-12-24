@@ -450,6 +450,7 @@ struct ArticleListView: View {
         .scrollContentBackground(.hidden)
         // Platz für die schwebenden Knöpfe oben und die Leiste unten.
         .contentMargins(.top, 52, for: .scrollContent)
+        .hidesTopScrollEdgeEffect()
         .contentMargins(.bottom, 72, for: .scrollContent)
         // Custom pull-to-refresh instead of .refreshable: the native UIRefreshControl
         // it produces still renders misplaced next to .searchable's search bar (the
@@ -752,6 +753,7 @@ struct ArticleListView: View {
         .listStyle(.plain)
         // Platz für die schwebenden Knöpfe oben und die Leiste unten.
         .contentMargins(.top, 52, for: .scrollContent)
+        .hidesTopScrollEdgeEffect()
         .contentMargins(.bottom, 72, for: .scrollContent)
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             geometry.contentOffset.y + geometry.contentInsets.top

@@ -37,7 +37,22 @@ struct FloatingGlass<S: Shape>: ViewModifier {
     }
 }
 
+/// iOS 26 zeichnet oben an Scroll-Ansichten einen Rand-Effekt (Unschärfe mit
+/// Kante unter der Statusleiste), auch wenn die Navigationsleiste ausgeblendet
+/// ist. Über der Liste liegen nur schwebende Knöpfe und der eigene Verlauf
+/// hinter der Statusleiste, daher den Effekt oben abschalten.
+private struct HidesTopScrollEdgeEffect: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.scrollEdgeEffectHidden(true, for: .top)
+        } else {
+            content
+        }
+    }
+}
+
 extension View {
+    func hidesTopScrollEdgeEffect() -> some View { modifier(HidesTopScrollEdgeEffect()) }
     func floatingGlassCircle() -> some View { modifier(FloatingGlass(shape: Circle())) }
     func floatingGlassCapsule() -> some View { modifier(FloatingGlass(shape: Capsule())) }
 }
