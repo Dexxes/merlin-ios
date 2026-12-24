@@ -2791,7 +2791,10 @@ struct ArticleReaderView: View {
             }
 
             // MARK: Floating top buttons – Teilen und Artikelaktionen
-            topButtons
+            // AnyView hält den Typ der Menüs aus dem ohnehin riesigen Typ von
+            // `body` heraus: Zu tief verschachtelte View-Typen lassen die
+            // Swift-Laufzeit auf dem Gerät mit Stacküberlauf abstürzen.
+            AnyView(topButtons)
                 .environment(\.colorScheme, readerIsDark ? .dark : .light)
 
             // MARK: Highlight toolbar – docks to whichever screen edge (top or
@@ -3781,7 +3784,7 @@ struct ArticleReaderView: View {
     private var topButtonRow: some View {
         HStack(spacing: 10) {
             Menu {
-                shareMenuItems
+                AnyView(shareMenuItems)
             } label: {
                 topButtonLabel("square.and.arrow.up")
             }
@@ -3789,7 +3792,7 @@ struct ArticleReaderView: View {
             .accessibilityLabel(L("articleReader.sideMenu.share"))
 
             Menu {
-                actionMenuItems
+                AnyView(actionMenuItems)
             } label: {
                 topButtonLabel("ellipsis")
             }
