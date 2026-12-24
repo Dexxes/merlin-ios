@@ -5070,9 +5070,11 @@ struct ArticleReaderView: View {
             return json.replacingOccurrences(of: "</", with: "<\\/")
         }()
 
+        let language = ReaderHyphenation.language(ofHTML: content)
+
         return """
         <!DOCTYPE html>
-        <html lang="de">
+        <html lang="\(language ?? "de")">
         <head>
           <meta charset="UTF-8">
           <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -5116,6 +5118,7 @@ struct ArticleReaderView: View {
             h2 { font-size: 1.25em; }
             h3 { font-size: 1.1em; }
             p { margin: 0 0 1em; }
+            \(language == nil ? "" : ReaderHyphenation.css)
             a { color: \(fg) !important; text-decoration: underline; text-decoration-color: \(fgMuted); }
             img { max-width: 100%; height: auto; border-radius: 8px; margin: 8px 0; }
             blockquote {

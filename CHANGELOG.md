@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - The TikTok and X logos used as lead image and thumbnail are white instead of
   black in dark mode.
+- PDFs that use fonts which are neither embedded nor available on iOS (for
+  example printed papers of the Berlin parliament) are readable now. PDFKit
+  tore their words apart; those fonts are replaced by Helvetica while the
+  document is shown. The cached file stays unchanged.
 - Read aloud no longer breaks off in the middle of an article. The player
   stopped at the length the audio file had when it was opened; it now reopens
   the file and carries on. A download that fails is reported instead of ending
@@ -32,6 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   articles and "Rename" for files. The app tour shows the new menu.
 
 ### Added
+- Article view: automatic hyphenation in body text, lists and captions, in
+  the language detected from the article. Headings, quotes, code and tables
+  are not hyphenated.
 - "Read in Merlin" ("Jetzt in Merlin lesen") in the share sheet, also after
   long-pressing a link and choosing "Share…": the link is saved like a
   shared one and the article opens in the reader right away (while the
