@@ -148,7 +148,7 @@
 "articleReader.paywallBanner.retryButton" = "Erneut versuchen";
 "articleReader.paywallSubscribeBanner.archiveButton" = "Archivieren";
 "articleReader.paywallSubscribeBanner.message" = "Dies ist ein Bezahlartikel. Merlin kann ihn nicht automatisch freischalten.";
-"articleReader.paywallSubscribeBanner.subscribeButton" = "Abo abschliessen";
+"articleReader.paywallSubscribeBanner.subscribeButton" = "Abo abschließen";
 "articleReader.pdf.badge" = "PDF";
 "articleReader.pdf.encrypted" = "Diese PDF ist passwortgeschützt und kann hier nicht angezeigt werden.";
 "articleReader.pdf.failed" = "Die PDF konnte nicht geladen werden.";
