@@ -126,14 +126,6 @@ struct CardViewBottomBar: View {
             }
         } label: {
             HStack(spacing: 6) {
-                if let url = Bundle.module.url(forResource: "merlin-logo", withExtension: "png"),
-                   let uiImage = UIImage(contentsOfFile: url.path) {
-                    Image(uiImage: uiImage)
-                        .resizable()
-                        .interpolation(.none)
-                        .frame(width: 24, height: 24)
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
-                }
                 if let tagName = viewModel.selectedTagName {
                     Label(tagName, systemImage: "tag.fill")
                         .font(.headline)
@@ -148,7 +140,7 @@ struct CardViewBottomBar: View {
                     .foregroundStyle(.secondary)
             }
             .foregroundStyle(.primary)
-            .padding(.leading, 6)
+            .padding(.leading, 8)
             .padding(.trailing, 12)
             .frame(height: 40)
             .contentShape(Capsule())
