@@ -34,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   articles and "Rename" for files. The app tour shows the new menu.
 
 ### Added
+- Article view: automatic hyphenation in body text, lists and captions, in
+  the language detected from the article. Headings, quotes, code and tables
+  are not hyphenated.
 - "Read in Merlin" ("Jetzt in Merlin lesen") in the share sheet, also after
   long-pressing a link and choosing "Share…": the link is saved like a
   shared one and the article opens in the reader right away (while the
