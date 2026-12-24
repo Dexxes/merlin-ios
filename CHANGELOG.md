@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (e.g. "Unread"), which opens a menu of the views for that media type.
   All floating controls hide while scrolling down and come back when
   scrolling up. The list view keeps its navigation bar and search bar.
+- Card view replaces the side menu: reminders and settings sit next to
+  the tag filter in the top left glass group (the gear also offers list
+  view and the app tour), and a tag button at the right of the bottom bar
+  opens the tag tree as a sheet (select, move, delete, clear the tag
+  filter). Swiping from the left edge no longer opens the side menu in
+  the card view; the list view and the reader keep it. The app tour shows
+  a step about the new controls in the card view instead of the side menu.
 - Quote card: selecting text in an article shows a glass "Quote card"
   button next to the highlight toolbar. Tapping it lets colorless frosted
   glass cover the reader and the selected text glides to the

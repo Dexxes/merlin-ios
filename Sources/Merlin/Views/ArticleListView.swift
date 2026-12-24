@@ -33,6 +33,8 @@ struct ArticleListView: View {
     @State private var isCardSearchActive = false
     @FocusState private var cardSearchFocused: Bool
     @State private var statusBarHeight: CGFloat = 0
+    @State private var showReminders = false
+    @State private var showTagSheet = false
 
     var body: some View {
         NavigationStack {
@@ -53,7 +55,7 @@ struct ArticleListView: View {
             }
             .overlay(alignment: .bottom) {
                 if isCardView, !cardSearchFocused, CredentialsStore.shared.isConfigured {
-                    CardViewBottomBar(viewModel: viewModel)
+                    CardViewBottomBar(viewModel: viewModel) { showTagSheet = true }
                         .padding(.bottom, 8)
                         .offset(y: chromeVisible ? 0 : 140)
                         .opacity(chromeVisible ? 1 : 0)
@@ -238,7 +240,14 @@ struct ArticleListView: View {
         .onChange(of: audio.isPlaying) { _, playing in
             if playing, piperTTS.isPlaying { piperTTS.pause() }
         }
-        .listFlyout(viewModel: viewModel)
+        // Die Kartenansicht ersetzt das Seitenmenü durch die Glas-Knöpfe.
+        .listFlyout(viewModel: viewModel, isEnabled: !isCardView)
+        .sheet(isPresented: $showReminders) { RemindersView() }
+        .sheet(isPresented: $showTagSheet) {
+            TagNavigationSheet(viewModel: viewModel)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
         .overlay {
             if showTour {
                 OnboardingTourView(isPresented: $showTour)
@@ -609,14 +618,54 @@ struct ArticleListView: View {
                 .floatingGlassCircle()
                 .accessibilityLabel(L("common.close"))
             } else {
-                Button { tagFilterTapped() } label: {
-                    tagFilterIcon
-                        .foregroundStyle(.primary)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Circle())
+                // Filter, Erinnerungen und Einstellungen ersetzen hier das
+                // Seitenmenü. Das Zahnrad öffnet ein Menü, weil auch
+                // Ansichtswechsel und App-Tour aus dem Seitenmenü hier landen.
+                HStack(spacing: 0) {
+                    Button { tagFilterTapped() } label: {
+                        tagFilterIcon
+                            .frame(width: 46, height: 44)
+                            .contentShape(Rectangle())
+                    }
+
+                    chromeDivider
+
+                    Button { showReminders = true } label: {
+                        Image(systemName: "bell")
+                            .font(.system(size: 17, weight: .medium))
+                            .frame(width: 46, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(L("reminders.list.title"))
+
+                    chromeDivider
+
+                    Menu {
+                        Button { showSettings = true } label: {
+                            Label(L("common.settings"), systemImage: "gearshape")
+                        }
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.2)) { isCardView = false }
+                        } label: {
+                            Label(L("navigationMenu.listView"), systemImage: "rectangle.grid.1x2")
+                        }
+                        Button {
+                            // Zurücksetzen löst onChange(of: tourDone) aus und zeigt die Tour.
+                            tourDone = false
+                        } label: {
+                            Label(L("navigationMenu.appTour"), systemImage: "questionmark.circle")
+                        }
+                    } label: {
+                        Image(systemName: "gearshape")
+                            .font(.system(size: 17, weight: .medium))
+                            .frame(width: 46, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(L("common.settings"))
                 }
                 .buttonStyle(.plain)
-                .floatingGlassCircle()
+                .foregroundStyle(.primary)
+                .floatingGlassCapsule()
 
                 Spacer(minLength: 0)
 
@@ -629,9 +678,7 @@ struct ArticleListView: View {
                     }
                     .accessibilityLabel(L("articleList.searchPlaceholder"))
 
-                    Rectangle()
-                        .fill(Color.secondary.opacity(0.35))
-                        .frame(width: 0.5, height: 22)
+                    chromeDivider
 
                     Button { showAddSheet = true } label: {
                         Image(systemName: "plus")
@@ -657,6 +704,12 @@ struct ArticleListView: View {
         .offset(y: chromeVisible || isCardSearchActive ? 0 : -140)
         .opacity(chromeVisible || isCardSearchActive ? 1 : 0)
         .allowsHitTesting(chromeVisible || isCardSearchActive)
+    }
+
+    private var chromeDivider: some View {
+        Rectangle()
+            .fill(Color.secondary.opacity(0.35))
+            .frame(width: 0.5, height: 22)
     }
 
     /// Leichter Verlauf hinter der Statusleiste, damit Uhrzeit und Akku über

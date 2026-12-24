@@ -44,6 +44,8 @@ extension View {
 
 struct CardViewBottomBar: View {
     let viewModel: ArticlesViewModel
+    /// Tag-Knopf rechts: öffnet die Tag-Liste (`TagNavigationSheet`).
+    let onTags: () -> Void
     /// Akzentfarbe des Nutzers (Erscheinungsbild), wie Fortschrittsbalken und Platzhalter.
     @AppStorage("merlin_accent_progress_color") private var accentColorHex: String = "#FF3B30"
 
@@ -69,6 +71,21 @@ struct CardViewBottomBar: View {
                 .padding(.horizontal, 4)
 
             categoryMenu
+
+            Rectangle()
+                .fill(Color.secondary.opacity(0.35))
+                .frame(width: 0.5, height: 26)
+                .padding(.horizontal, 2)
+
+            Button(action: onTags) {
+                Image(systemName: viewModel.selectedTagId != nil ? "tag.fill" : "tag")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(viewModel.selectedTagId != nil ? accent : Color.primary)
+                    .frame(width: 40, height: 40)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L("navigationMenu.tagsHeader"))
         }
         .padding(3)
         .floatingGlassCapsule()
@@ -145,7 +162,7 @@ struct CardViewBottomBar: View {
             }
             .foregroundStyle(.primary)
             .padding(.leading, 8)
-            .padding(.trailing, 12)
+            .padding(.trailing, 8)
             .frame(height: 40)
             .contentShape(Capsule())
         }
