@@ -228,6 +228,12 @@
 "articleReader.sideMenu.share" = "Share…";
 "articleReader.sideMenu.startReadAloud" = "Read Aloud";
 "articleReader.sideMenu.stopReadAloud" = "Stop Reading Aloud";
+"articleReader.topMenu.actions" = "Article actions";
+"articleReader.topMenu.copyOriginalLink" = "Copy original link";
+"articleReader.topMenu.shareReadingView" = "Share reading view via link";
+"articleReader.topMenu.favorite" = "Add to favorites";
+"articleReader.topMenu.showComments" = "Show comments";
+"articleReader.topMenu.showCommentsCount" = "Show comments (%lld)";
 "articleReader.supportBox.both" = "Consider taking out a %@ or making a %@.";
 "articleReader.supportBox.donateLabel" = "donation";
 "articleReader.supportBox.donateOnly" = "Consider making a %@.";

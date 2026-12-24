@@ -2790,6 +2790,10 @@ struct ArticleReaderView: View {
                     .transition(.opacity)
             }
 
+            // MARK: Floating top buttons – Teilen und Artikelaktionen
+            topButtons
+                .environment(\.colorScheme, readerIsDark ? .dark : .light)
+
             // MARK: Highlight toolbar – docks to whichever screen edge (top or
             // bottom) is farther from the current selection, so it never
             // covers the text being highlighted. Folds back in instantly on
@@ -3343,7 +3347,8 @@ struct ArticleReaderView: View {
 
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                Color.clear.frame(height: safeAreaTop + 12)
+                // Platz für die schwebenden Buttons oben rechts (`topButtons`).
+                Color.clear.frame(height: safeAreaTop + 55)
 
                 VStack(alignment: .leading, spacing: 18) {
 
@@ -3575,9 +3580,7 @@ struct ArticleReaderView: View {
                     label: localIsFavorite ? L("articleReader.sideMenu.removeFavorite") : L("articleReader.sideMenu.addFavorite"),
                     tint: localIsFavorite ? .yellow : readerFgColor
                 ) {
-                    let snapshot = current
-                    localIsFavorite.toggle()
-                    Task { await viewModel.toggleFavorite(snapshot) }
+                    toggleFavorite()
                 }
 
                 // TTS läuft über denselben Proxy-Endpunkt auf Nextcloud und
@@ -3589,16 +3592,7 @@ struct ArticleReaderView: View {
                         label: piperTTS.hasContent ? L("articleReader.sideMenu.stopReadAloud") : L("articleReader.sideMenu.startReadAloud"),
                         tint: piperTTS.hasContent ? .accentColor : readerFgColor
                     ) {
-                        if piperTTS.hasContent {
-                            piperTTS.stop()
-                        } else {
-                            let sampleText = current.excerpt ?? current.title
-                            let lang = PiperAudioService.detectLanguage(text: sampleText)
-                            let estimated = current.readingTime > 0
-                                ? Double(current.readingTime) * 60.0 * 0.7
-                                : nil
-                            piperTTS.start(articleId: current.id, lang: lang, estimatedSeconds: estimated)
-                        }
+                        toggleReadAloud()
                         showSideMenu = false
                     }
 
@@ -3693,21 +3687,16 @@ struct ArticleReaderView: View {
 
                 // ── Melden ────────────────────────────────────────────────────
                 menuRow(icon: "exclamationmark.bubble", label: L("articleReader.sideMenu.reportArticle")) {
-                    reportComment  = ""
-                    reportFeedback = nil
-                    reportSending  = false
-                    showSideMenu   = false
-                    showReportSheet = true
+                    showSideMenu = false
+                    openReport()
                 }
 
                 menuDivider
 
                 // ── Löschen (destruktiv) ──────────────────────────────────────
                 menuRow(icon: "trash", label: L("common.delete"), tint: .red) {
-                    let snapshot = current
                     showSideMenu = false
-                    Task { await viewModel.delete(snapshot) }
-                    dismiss()
+                    deleteArticle()
                 }
 
             }
@@ -3759,6 +3748,185 @@ struct ArticleReaderView: View {
             .frame(height: 0.5)
             .padding(.horizontal, 20)
             .padding(.vertical, 4)
+    }
+
+    // MARK: – Schwebende Buttons oben (Teilen, Artikelaktionen)
+
+    /// Wie die untere Leiste: beim Runterscrollen weg, beim Hochscrollen und am
+    /// Ende wieder da. Im Freihand-Lesemodus, in der Zitat-Ansicht und während
+    /// der Suche (die Suchleiste sitzt an derselben Stelle) ausgeblendet.
+    private var showTopButtons: Bool {
+        showBottomBar && !autoScroll.isActive && !quote.isActive && !findActive
+    }
+
+    private var topButtons: some View {
+        ZStack {
+            if showTopButtons {
+                Group {
+                    if #available(iOS 26.0, *) {
+                        GlassEffectContainer(spacing: 0) { topButtonRow }
+                    } else {
+                        topButtonRow
+                    }
+                }
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .padding(.top, safeAreaTop + 3)
+        .padding(.trailing, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+        .ignoresSafeArea()
+    }
+
+    private var topButtonRow: some View {
+        HStack(spacing: 10) {
+            Menu {
+                shareMenuItems
+            } label: {
+                topButtonLabel("square.and.arrow.up")
+            }
+            .menuOrder(.fixed)
+            .accessibilityLabel(L("articleReader.sideMenu.share"))
+
+            Menu {
+                actionMenuItems
+            } label: {
+                topButtonLabel("ellipsis")
+            }
+            .menuOrder(.fixed)
+            .accessibilityLabel(L("articleReader.topMenu.actions"))
+        }
+    }
+
+    private func topButtonLabel(_ icon: String) -> some View {
+        let accent   = Color(hexString: accentColorHex) ?? .red
+        let onAccent = Color(hexString: onAccentHex) ?? .white
+        return Image(systemName: icon)
+            .font(.system(size: 18, weight: .semibold))
+            .foregroundStyle(onAccent)
+            .frame(width: 44, height: 44)
+            .contentShape(Circle())
+            // Bei quadratischem Inhalt ist die Kapsel ein Kreis.
+            .readerBarGlassBackground(tint: accent)
+    }
+
+    @ViewBuilder
+    private var shareMenuItems: some View {
+        // Datei-Einträge teilen die Datei selbst, sonst den Link.
+        ArticleShareLink(article: current) {
+            Label(L("articleReader.sideMenu.share"), systemImage: "square.and.arrow.up")
+        }
+        if let url = URL(string: current.url) {
+            Button {
+                UIApplication.shared.open(url)
+            } label: {
+                Label(L("articleReader.sideMenu.openInBrowser"), systemImage: "safari")
+            }
+            Button {
+                UIPasteboard.general.string = current.url
+            } label: {
+                Label(L("articleReader.topMenu.copyOriginalLink"), systemImage: "link")
+            }
+            Button {
+                showShareLinkSheet = true
+            } label: {
+                Label(L("articleReader.topMenu.shareReadingView"), systemImage: "link.badge.plus")
+            }
+        }
+        Divider()
+        Button {
+            openReport()
+        } label: {
+            Label(L("articleReader.sideMenu.reportArticle"), systemImage: "exclamationmark.bubble")
+        }
+    }
+
+    @ViewBuilder
+    private var actionMenuItems: some View {
+        Button {
+            toggleFavorite()
+        } label: {
+            Label(localIsFavorite ? L("articleReader.sideMenu.removeFavorite") : L("articleReader.topMenu.favorite"),
+                  systemImage: localIsFavorite ? "star.fill" : "star")
+        }
+        if canFind {
+            Button {
+                openFind()
+            } label: {
+                Label(L("articleReader.sideMenu.find"), systemImage: "magnifyingglass")
+            }
+        }
+        if comments.isAvailable {
+            Button {
+                commentFocus = CommentFocus(highlightId: nil, quote: nil)
+            } label: {
+                let count = comments.totalCount
+                Label(count > 0
+                        ? String(format: L("articleReader.topMenu.showCommentsCount"), count)
+                        : L("articleReader.topMenu.showComments"),
+                      systemImage: "text.bubble")
+            }
+        }
+        // PDF-Artikel haben keinen Text zum Vorlesen.
+        if !current.isPDF {
+            Button {
+                toggleReadAloud()
+            } label: {
+                Label(piperTTS.hasContent ? L("articleReader.sideMenu.stopReadAloud") : L("articleReader.sideMenu.startReadAloud"),
+                      systemImage: piperTTS.hasContent ? "speaker.wave.2.fill" : "speaker.wave.2")
+            }
+        }
+        Button {
+            showTagSheet = true
+        } label: {
+            Label(L("articleReader.sideMenu.editTags"), systemImage: "tag")
+        }
+        Button {
+            showReminderSheet = true
+        } label: {
+            Label(articleReminder != nil ? L("articleReader.sideMenu.editReminder") : L("articleReader.sideMenu.setReminder"),
+                  systemImage: articleReminder != nil ? "bell.fill" : "bell")
+        }
+        Divider()
+        Button(role: .destructive) {
+            deleteArticle()
+        } label: {
+            Label(L("common.delete"), systemImage: "trash")
+        }
+    }
+
+    // MARK: – Aktionen (Seitenmenü und obere Buttons)
+
+    private func toggleFavorite() {
+        let snapshot = current
+        localIsFavorite.toggle()
+        Task { await viewModel.toggleFavorite(snapshot) }
+    }
+
+    private func toggleReadAloud() {
+        if piperTTS.hasContent {
+            piperTTS.stop()
+        } else {
+            let sampleText = current.excerpt ?? current.title
+            let lang = PiperAudioService.detectLanguage(text: sampleText)
+            let estimated = current.readingTime > 0
+                ? Double(current.readingTime) * 60.0 * 0.7
+                : nil
+            piperTTS.start(articleId: current.id, lang: lang, estimatedSeconds: estimated)
+        }
+    }
+
+    private func openReport() {
+        reportComment  = ""
+        reportFeedback = nil
+        reportSending  = false
+        showReportSheet = true
+    }
+
+    private func deleteArticle() {
+        let snapshot = current
+        Task { await viewModel.delete(snapshot) }
+        dismiss()
     }
 
     // MARK: – Unified bottom area content (Dock + Vorlese-Player, ohne Glass-Wrapper)
@@ -3870,7 +4038,8 @@ struct ArticleReaderView: View {
             )
             .transition(.move(edge: .top).combined(with: .opacity))
             .animation(.spring(response: 0.35, dampingFraction: 0.8), value: current.requiresLoginDomain)
-            .padding(.top, 8)
+            // Unter den schwebenden Buttons oben rechts bleiben.
+            .padding(.top, showTopButtons ? 56 : 8)
             .padding(.horizontal, 12)
         } else if current.isPaywalled, !paywallSubscribeBannerDismissed,
                   let content = current.content, !content.isEmpty {
@@ -3886,7 +4055,8 @@ struct ArticleReaderView: View {
             )
             .transition(.move(edge: .top).combined(with: .opacity))
             .animation(.spring(response: 0.35, dampingFraction: 0.8), value: current.isPaywalled)
-            .padding(.top, 8)
+            // Unter den schwebenden Buttons oben rechts bleiben.
+            .padding(.top, showTopButtons ? 56 : 8)
             .padding(.horizontal, 12)
         }
     }
