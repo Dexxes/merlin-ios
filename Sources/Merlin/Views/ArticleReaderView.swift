@@ -3011,7 +3011,7 @@ struct ArticleReaderView: View {
         let snapshot = current
         Task {
             await viewModel.delete(snapshot)
-            try? await viewModel.addArticle(url: snapshot.url, tagIds: snapshot.tags.map(\.id))
+            _ = try? await viewModel.addArticle(url: snapshot.url, tagIds: snapshot.tags.map(\.id))
             isRetryingAfterPaywall = false
             dismiss()
         }
