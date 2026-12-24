@@ -110,16 +110,21 @@ final class AudioPlaybackService: NSObject, ObservableObject {
         Task {
             guard let position = await MediaPositionStore.newerServerPosition(for: id),
                   currentArticleId == id else { return }
-            elapsed = position
-            lastPersistedAt = position
-            if pendingSeek != nil || player?.currentItem?.status != .readyToPlay {
-                pendingSeek = position
-            } else {
-                player?.seek(to: CMTime(seconds: position, preferredTimescale: 600),
-                             toleranceBefore: .zero, toleranceAfter: .zero)
-            }
-            updateNowPlaying()
+            jump(to: position)
         }
+    }
+
+    /// Synchron, damit im Task oben nicht die `async`-Variante von `seek` greift.
+    private func jump(to position: Double) {
+        elapsed = position
+        lastPersistedAt = position
+        if pendingSeek != nil || player?.currentItem?.status != .readyToPlay {
+            pendingSeek = position
+        } else {
+            player?.seek(to: CMTime(seconds: position, preferredTimescale: 600),
+                         toleranceBefore: .zero, toleranceAfter: .zero)
+        }
+        updateNowPlaying()
     }
 
     func pause() {
