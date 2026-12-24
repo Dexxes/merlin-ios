@@ -7,7 +7,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: swift test
+      - run: |
+          mkdir -p /tmp/p/Sources/MerlinShared /tmp/p/Tests/T
+          cp Sources/MerlinShared/GeniosSearch.swift /tmp/p/Sources/MerlinShared/
+          cp Tests/MerlinSharedTests/GeniosSearchTests.swift /tmp/p/Tests/T/
+          printf '%s\n' '// swift-tools-version: 6.0' 'import PackageDescription' 'let package = Package(name: "P", targets: [.target(name: "MerlinShared"), .testTarget(name: "T", dependencies: ["MerlinShared"])])' > /tmp/p/Package.swift
+          cd /tmp/p && swift test
   build:
     runs-on: macos-26
     steps:
