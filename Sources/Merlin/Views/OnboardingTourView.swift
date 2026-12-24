@@ -47,8 +47,6 @@ private struct TourStep {
     var cardOnTop: Bool = false
     /// Löschfrist-Schritt (entfällt ohne Löschfrist auf dem Server).
     var isRetention: Bool = false
-    /// Nur in der Kartenansicht zeigen (schwebende Glas-Knöpfe statt Seitenmenü).
-    var isCardViewOnly: Bool = false
 }
 
 /// Text des Löschfrist-Schritts hängt von den Fristen des Servers ab
@@ -68,20 +66,10 @@ private func makeTourSteps(retentionBody: String, isCardView: Bool,
              body: L("onboarding.step2.body"),
              phase: .list, anchorKey: "plusButton"),
 
-    TourStep(systemImage: "sidebar.left",
-             title: L("onboarding.step3.title"),
-             body: L("onboarding.step3.body"),
-             phase: .leftFlyout, anchorKey: "leftFlyout", isListViewOnly: true),
-
-    TourStep(systemImage: "rectangle.grid.2x2",
-             title: L("onboarding.step4.title"),
-             body: L("onboarding.step4.body"),
-             phase: .leftFlyout, anchorKey: "menuViewToggle", isListViewOnly: true),
-
     TourStep(systemImage: "circle.grid.2x1",
              title: L("onboarding.cardControls.title"),
              body: L("onboarding.cardControls.body"),
-             phase: .list, anchorKey: nil, isCardViewOnly: true),
+             phase: .list, anchorKey: nil),
 
     TourStep(systemImage: "square.and.arrow.up",
              title: L("onboarding.step6.title"),
@@ -139,8 +127,7 @@ private func makeTourSteps(retentionBody: String, isCardView: Bool,
              phase: .list, anchorKey: nil,
              showsAccentPicker: true),
 ].filter {
-    !(isCardView && $0.isListViewOnly) && !(!isCardView && $0.isCardViewOnly)
-        && (showRetention || !$0.isRetention)
+    !(isCardView && $0.isListViewOnly) && (showRetention || !$0.isRetention)
 } }
 
 /// Vorschläge für die Akzentfarbe im letzten Tour-Schritt; der Standard
@@ -1038,7 +1025,7 @@ struct OnboardingTourView: View {
 
     private func refreshPlusButton() {
         // Kartenansicht: „+“ schwebt als Glas-Knopf und meldet seinen Rahmen selbst.
-        if isCardView, let frame = LiveTourAnchors.plusButton {
+        if let frame = LiveTourAnchors.plusButton {
             plusButtonFrame = frame
             return
         }

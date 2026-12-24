@@ -1,12 +1,14 @@
 import SwiftUI
 import UIKit
 
-// MARK: – Schwebende Bedienelemente der Kartenansicht
+// MARK: – Schwebende Bedienelemente der Artikelliste
 //
-// In der Kartenansicht gibt es keine Navigationsleiste mehr. Stattdessen
+// In Karten- und Listenansicht gibt es keine Navigationsleiste und kein
+// Seitenmenü mehr. Stattdessen
 // schweben oben links der Tag-Filter, oben rechts Suche und „+“ und unten
 // mittig eine Leiste aus Medienart-Picker (Text/Video/Audio/Dateien) und
-// Kategorie-Menü (Weiterlesen/Ungelesen/Favoriten/Archiv). Alles blendet beim
+// Kategorie-Menü (Weiterlesen/Ungelesen/Favoriten/Archiv) und Tags; oben
+// links neben dem Filter Erinnerungen und Einstellungen. Alles blendet beim
 // Runterscrollen aus und beim Hochscrollen wieder ein (ArticleListView).
 
 /// Bildschirmrahmen des schwebenden „+“-Knopfs für den Tour-Schritt
@@ -206,29 +208,6 @@ private extension ContentGroup {
         case .videos: return L("navigationMenu.tab.video")
         case .audio:  return L("navigationMenu.tab.audio")
         case .files:  return L("navigationMenu.tab.files")
-        }
-    }
-}
-
-// MARK: – Suchfeld nur in der Listenansicht
-
-/// `.searchable` nur für die Listenansicht; die Kartenansicht hat ihr eigenes,
-/// ausklappbares Suchfeld hinter der Lupe.
-struct ListOnlySearchable: ViewModifier {
-    let isEnabled: Bool
-    @Binding var text: String
-    let prompt: String
-
-    func body(content: Content) -> some View {
-        if isEnabled {
-            // placement: .always – siehe Kommentar in ArticleListView.
-            content.searchable(
-                text: $text,
-                placement: .navigationBarDrawer(displayMode: .always),
-                prompt: Text(prompt)
-            )
-        } else {
-            content
         }
     }
 }

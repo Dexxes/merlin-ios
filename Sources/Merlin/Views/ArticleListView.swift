@@ -26,7 +26,7 @@ struct ArticleListView: View {
     @State private var showTour = false
     /// Einmaliger Löschfrist-Hinweis für Nutzer, die die Tour schon kennen.
     @State private var showRetentionNotice = false
-    // Schwebende Bedienelemente der Kartenansicht (CardViewChrome.swift).
+    // Schwebende Bedienelemente (CardViewChrome.swift), Karten- und Listenansicht.
     @State private var chromeVisible = true
     /// Scroll-Position, ab der die nächste Richtungsänderung zählt.
     @State private var chromeAnchorOffset: CGFloat = 0
@@ -48,13 +48,13 @@ struct ArticleListView: View {
                 }
             }
             .overlay(alignment: .top) {
-                if isCardView { cardStatusBarFade }
+                cardStatusBarFade
             }
             .overlay(alignment: .top) {
-                if isCardView { cardTopChrome }
+                cardTopChrome
             }
             .overlay(alignment: .bottom) {
-                if isCardView, !cardSearchFocused, CredentialsStore.shared.isConfigured {
+                if !cardSearchFocused, CredentialsStore.shared.isConfigured {
                     CardViewBottomBar(viewModel: viewModel) { showTagSheet = true }
                         .padding(.bottom, 8)
                         .offset(y: chromeVisible ? 0 : 140)
@@ -65,55 +65,10 @@ struct ArticleListView: View {
             }
             .navigationTitle(viewModel.selectedFilter.label)
             .navigationBarTitleDisplayMode(.inline)
-            // Die Kartenansicht hat keine Navigationsleiste, sondern schwebende
-            // Glas-Knöpfe (cardTopChrome / CardViewBottomBar).
-            .toolbar(isCardView ? .hidden : .visible, for: .navigationBar)
-            // placement: .always verhindert, dass die Suchleiste beim Scrollen
-            // ein-/ausklappt (Standardverhalten bei .automatic). Dieses dynamische
-            // Ein-/Ausblenden kollidiert mit der Positionsberechnung von
-            // .refreshable, wodurch der Ladeindikator beim Pull-to-Refresh
-            // zunächst über der Suchleiste erscheint und dann darunter springt.
-            .modifier(ListOnlySearchable(
-                isEnabled: !isCardView,
-                text: Bindable(viewModel).searchQuery,
-                prompt: L("articleList.searchPlaceholder")
-            ))
-            .toolbar {
-                // Logo + filter name as custom navigation title
-                ToolbarItem(placement: .principal) {
-                    HStack(spacing: 6) {
-                        // Transparentes Logo statt App-Icon: das Icon hat seit dem
-                        // App-Store-Upload einen lila Hintergrund.
-                        if let url = Bundle.module.url(forResource: "merlin-logo", withExtension: "png"),
-                           let uiImage = UIImage(contentsOfFile: url.path) {
-                            Image(uiImage: uiImage)
-                                .resizable()
-                                .interpolation(.none)
-                                .frame(width: 26, height: 26)
-                                .clipShape(RoundedRectangle(cornerRadius: 6))
-                        }
-                        if let tagName = viewModel.selectedTagName {
-                            Label(tagName, systemImage: "tag.fill")
-                                .font(.headline)
-                        } else {
-                            Text(viewModel.selectedFilter.label)
-                                .font(.headline)
-                        }
-                    }
-                }
-
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { tagFilterTapped() } label: { tagFilterIcon }
-                }
-
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        showAddSheet = true
-                    } label: {
-                        Image(systemName: "plus")
-                    }
-                }
-            }
+            // Keine Navigationsleiste: schwebende Glas-Knöpfe (cardTopChrome /
+            // CardViewBottomBar) in Karten- und Listenansicht, auch statt des
+            // früheren Seitenmenüs und der Suchleiste (.searchable).
+            .toolbar(.hidden, for: .navigationBar)
             .task {
                 if viewModel.articles.isEmpty {
                     await viewModel.load()
@@ -240,8 +195,6 @@ struct ArticleListView: View {
         .onChange(of: audio.isPlaying) { _, playing in
             if playing, piperTTS.isPlaying { piperTTS.pause() }
         }
-        // Die Kartenansicht ersetzt das Seitenmenü durch die Glas-Knöpfe.
-        .listFlyout(viewModel: viewModel, isEnabled: !isCardView)
         .sheet(isPresented: $showReminders) { RemindersView() }
         .sheet(isPresented: $showTagSheet) {
             TagNavigationSheet(viewModel: viewModel)
@@ -546,10 +499,9 @@ struct ArticleListView: View {
         .background(Color(.systemGroupedBackground))
     }
 
-    // MARK: Schwebende Bedienelemente (Kartenansicht)
+    // MARK: Schwebende Bedienelemente (Karten- und Listenansicht)
 
-    /// Filter-Knopf links; früher in der Navigationsleiste, in der
-    /// Listenansicht weiterhin dort.
+    /// Filter-Knopf links; früher in der Navigationsleiste.
     private func tagFilterTapped() {
         // In der Einzel-Tag-Ansicht übernimmt derselbe Button die
         // Archiv-Sichtbarkeit für diesen Tag statt des Tag-Filter-Sheets
@@ -645,9 +597,13 @@ struct ArticleListView: View {
                             Label(L("common.settings"), systemImage: "gearshape")
                         }
                         Button {
-                            withAnimation(.easeInOut(duration: 0.2)) { isCardView = false }
+                            withAnimation(.easeInOut(duration: 0.2)) { isCardView.toggle() }
                         } label: {
-                            Label(L("navigationMenu.listView"), systemImage: "rectangle.grid.1x2")
+                            if isCardView {
+                                Label(L("navigationMenu.listView"), systemImage: "rectangle.grid.1x2")
+                            } else {
+                                Label(L("navigationMenu.cardView"), systemImage: "square.grid.2x2")
+                            }
                         }
                         Button {
                             // Zurücksetzen löst onChange(of: tourDone) aus und zeigt die Tour.
@@ -794,6 +750,14 @@ struct ArticleListView: View {
             loadMoreFooter
         }
         .listStyle(.plain)
+        // Platz für die schwebenden Knöpfe oben und die Leiste unten.
+        .contentMargins(.top, 52, for: .scrollContent)
+        .contentMargins(.bottom, 72, for: .scrollContent)
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top
+        } action: { _, offset in
+            updateChromeVisibility(offset: offset)
+        }
         .refreshable { await viewModel.load() }
     }
 

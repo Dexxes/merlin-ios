@@ -478,5 +478,5 @@
 "tts.step.sendingText" = "Text wird an Sprachmodell gesendet …";
 "youtube.serverNotConfigured" = "Server nicht konfiguriert";
 "cardView.tags.empty" = "Noch keine Tags.";
-"onboarding.cardControls.title" = "Bedienung in der Kartenansicht";
-"onboarding.cardControls.body" = "Oben links findest du Filter, Erinnerungen und Einstellungen (dort auch Listenansicht und diese Tour), oben rechts Suche und Hinzufügen. Unten wechselst du zwischen Text, Video, Audio und Dateien, wählst die Ansicht und öffnest deine Tags. Beim Scrollen blenden sich die Knöpfe aus.";
+"onboarding.cardControls.title" = "Bedienung";
+"onboarding.cardControls.body" = "Oben links findest du Filter, Erinnerungen und Einstellungen (dort wechselst du auch zwischen Listen- und Kartenansicht und startest diese Tour erneut), oben rechts Suche und Hinzufügen. Unten wechselst du zwischen Text, Video, Audio und Dateien, wählst die Ansicht und öffnest deine Tags. Beim Scrollen blenden sich die Knöpfe aus.";
