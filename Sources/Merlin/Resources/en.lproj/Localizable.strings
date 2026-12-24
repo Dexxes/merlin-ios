@@ -77,8 +77,6 @@
 "articleReader.appearance.fontSize" = "Font size";
 "articleReader.appearance.lineSpacing" = "Line spacing";
 "articleReader.appearance.paperTexture" = "Paper texture";
-"articleReader.appearance.handsFree" = "Hands-free reading";
-"articleReader.appearance.handsFreeFooter" = "Shows a button in the bottom bar that scrolls the article by itself.";
 "articleReader.appearance.quoteMode" = "Quote card";
 "articleReader.appearance.quoteModeFooter" = "Selecting text shows a \"Quote card\" button: it puts the text on its own on glass, ready to save or share as an image.";
 "articleReader.quote.open" = "Quote card";
@@ -320,7 +318,7 @@
 "onboarding.buttons.skip" = "Skip Tour";
 "onboarding.buttons.getStarted" = "Get Started";
 "onboarding.bottomBar.title" = "Bottom Bar";
-"onboarding.bottomBar.body" = "At the bottom you'll find Back, Archive, and Share. The scroll starts hands-free reading: the article scrolls by itself, and the slider sets the speed. In landscape, everything sits in the round button in the bottom-right corner.";
+"onboarding.bottomBar.body" = "At the bottom you'll find Back, Archive, Share, and under “…” all article actions, including hands-free reading: the article scrolls by itself, and the slider sets the speed. In landscape, everything sits in the round button in the bottom-right corner.";
 "onboarding.demo.leftFlyout.archive" = "Archive (47)";
 "onboarding.demo.leftFlyout.cardView" = "Card View";
 "onboarding.demo.leftFlyout.favorites" = "Favorites (3)";
@@ -362,7 +360,7 @@
 "onboarding.step4.title" = "Switch View";
 "onboarding.step6.body" = "Swipe right on any article to quickly share it with friends or send it to another app.";
 "onboarding.step6.title" = "Share Articles";
-"onboarding.step7.body" = "At the top right while reading: add to favorites, find in the article, read aloud, edit tags, set reminders, and more. The button hides while you scroll down.";
+"onboarding.step7.body" = "Under “…” in the dock: add to favorites, find in the article, read aloud, read hands-free, edit tags, set reminders, and more.";
 "onboarding.step7.title" = "Reader Menu";
 "onboarding.step8.body" = "Customize font, size, theme, paper texture, and line spacing to match your reading preference. Besides the presets, you can pick any installed font.";
 "onboarding.step8.title" = "Appearance";

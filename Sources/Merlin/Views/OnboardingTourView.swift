@@ -465,28 +465,21 @@ private struct DemoRowSwipe: View {
 
 // MARK: - Demo: Reader menu (used inside DemoReaderView)
 
-/// Der Button oben rechts mit aufgeklapptem Menü, wie im Reader.
+/// Das aufgeklappte „…“-Menü über dem Dock, wie im Reader.
 private struct DemoReaderMenu: View {
-    @AppStorage("merlin_accent_progress_color") private var accentColorHex: String = "#FF3B30"
-
-    private var safeTop: CGFloat {
+    private var safeBottom: CGFloat {
         UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
-            .first?.windows.first(where: { $0.isKeyWindow })?.safeAreaInsets.top ?? 44
+            .first?.windows.first(where: { $0.isKeyWindow })?.safeAreaInsets.bottom ?? 0
     }
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 8) {
-            Image(systemName: "ellipsis")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(Color(hexString: accentColorHex) ?? .red)
-                .frame(width: 44, height: 44)
-                .background(Color.white, in: Circle())
-
             VStack(spacing: 0) {
                 row(icon: "star",           label: L("articleReader.topMenu.favorite"))
                 row(icon: "magnifyingglass", label: L("articleReader.sideMenu.find"))
                 row(icon: "speaker.wave.2", label: L("articleReader.sideMenu.startReadAloud"))
+                row(icon: "scroll",         label: L("articleReader.handsFree.start"))
                 row(icon: "tag",            label: L("articleReader.sideMenu.editTags"))
                     .tourAnchor("menuTags")
                 row(icon: "bell",           label: L("articleReader.sideMenu.setReminder"))
@@ -502,9 +495,10 @@ private struct DemoReaderMenu: View {
             .shadow(color: .black.opacity(0.3), radius: 20, y: 8)
             .tourAnchor("readerMenu")
         }
-        .padding(.top, safeTop + 3)
-        .padding(.trailing, 16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+        // Über dem Dock: dessen Höhe (58) plus Abstand.
+        .padding(.bottom, max(safeBottom - 10, 12) + 66)
+        .padding(.trailing, 20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         .ignoresSafeArea()
     }
 
@@ -637,7 +631,7 @@ private struct DemoReaderView: View {
             }
             .foregroundStyle(onAccent)
             .padding(.horizontal, 20)
-            .padding(.top, safeTop + 71)
+            .padding(.top, safeTop + 28)
             .padding(.bottom, 22)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(accent)
@@ -662,9 +656,9 @@ private struct DemoReaderView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// Zurück, Archivieren, Freihand-Lesen, Teilen – in der Akzentfarbe getönt.
+    /// Zurück, Archivieren, Teilen, Aktionen – in der Akzentfarbe getönt.
     private var demoBottomBar: some View {
-        let icons = ["chevron.left", "archivebox.fill", "scroll", "square.and.arrow.up"]
+        let icons = ["chevron.left", "archivebox.fill", "square.and.arrow.up", "ellipsis"]
         return HStack(spacing: 0) {
             ForEach(icons.indices, id: \.self) { i in
                 let icon = Image(systemName: icons[i])

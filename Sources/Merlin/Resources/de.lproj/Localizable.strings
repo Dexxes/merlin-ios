@@ -77,8 +77,6 @@
 "articleReader.appearance.fontSize" = "Schriftgröße";
 "articleReader.appearance.lineSpacing" = "Zeilenabstand";
 "articleReader.appearance.paperTexture" = "Papierstruktur";
-"articleReader.appearance.handsFree" = "Freihand-Lesemodus";
-"articleReader.appearance.handsFreeFooter" = "Zeigt in der unteren Leiste einen Button, der den Artikel von selbst scrollen lässt.";
 "articleReader.appearance.quoteMode" = "Zitat-Tafel";
 "articleReader.appearance.quoteModeFooter" = "Bei markiertem Text erscheint der Knopf „Zitat-Tafel“: Er legt den Text allein auf Glas, zum Speichern oder Teilen als Bild.";
 "articleReader.quote.open" = "Zitat-Tafel";
@@ -320,7 +318,7 @@
 "onboarding.buttons.skip" = "Tour überspringen";
 "onboarding.buttons.getStarted" = "Los geht's";
 "onboarding.bottomBar.title" = "Untere Leiste";
-"onboarding.bottomBar.body" = "Unten findest du Zurück, Archivieren und Teilen. Die Schriftrolle startet das Freihand-Lesen: Der Artikel scrollt von selbst, das Tempo stellst du mit dem Regler ein. Im Querformat steckt alles im runden Button unten rechts.";
+"onboarding.bottomBar.body" = "Unten findest du Zurück, Archivieren, Teilen und unter „…“ alle Artikelaktionen, auch das Freihand-Lesen: Der Artikel scrollt von selbst, das Tempo stellst du mit dem Regler ein. Im Querformat steckt alles im runden Button unten rechts.";
 "onboarding.demo.leftFlyout.archive" = "Archiv (47)";
 "onboarding.demo.leftFlyout.cardView" = "Kartenansicht";
 "onboarding.demo.leftFlyout.favorites" = "Favoriten (3)";
@@ -362,7 +360,7 @@
 "onboarding.step4.title" = "Ansicht wechseln";
 "onboarding.step6.body" = "Wische einen Artikel nach rechts, um ihn schnell mit Freunden zu teilen oder an eine andere App zu senden.";
 "onboarding.step6.title" = "Artikel teilen";
-"onboarding.step7.body" = "Oben rechts beim Lesen: favorisieren, im Artikel suchen, vorlesen lassen, Tags bearbeiten, Erinnerungen setzen und mehr. Beim Runterscrollen blendet sich der Button aus.";
+"onboarding.step7.body" = "Unter „…“ im Dock: favorisieren, im Artikel suchen, vorlesen lassen, freihändig lesen, Tags bearbeiten, Erinnerungen setzen und mehr.";
 "onboarding.step7.title" = "Lesemenü";
 "onboarding.step8.body" = "Passe Schrift, Größe, Design, Papierstruktur und Zeilenabstand an deine Lesevorlieben an. Neben den Voreinstellungen steht dir jede installierte Schrift zur Wahl.";
 "onboarding.step8.title" = "Erscheinungsbild";

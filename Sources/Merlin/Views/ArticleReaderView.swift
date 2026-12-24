@@ -2236,8 +2236,6 @@ struct ArticleReaderView: View {
     @State private var customFontFamily: String?   = PreferencesStore.shared.readerCustomFontFamily
     @State private var lineHeight:    Double        = PreferencesStore.shared.lineHeight
     @State private var paperTexture:  Bool          = PreferencesStore.shared.readerPaperTexture
-    /// Freihand-Lesemodus: Button in der Bottom bar eingeblendet (Erscheinungsbild).
-    @State private var handsFreeButton: Bool        = PreferencesStore.shared.readerHandsFreeButton
     /// Scroll-Motor des Freihand-Lesemodus (siehe `AutoScrollController`).
     @State private var autoScroll = AutoScrollController()
     /// Knopf „Zitat-Tafel“ an der Markierungsleiste (Erscheinungsbild).
@@ -2787,10 +2785,6 @@ struct ArticleReaderView: View {
                     .transition(.opacity)
             }
 
-            // MARK: Floating top button – Artikelaktionen
-            deferred { topButtons }
-                .environment(\.colorScheme, readerIsDark ? .dark : .light)
-
             // MARK: Highlight toolbar – docks to whichever screen edge (top or
             // bottom) is farther from the current selection, so it never
             // covers the text being highlighted. Folds back in instantly on
@@ -3176,10 +3170,9 @@ struct ArticleReaderView: View {
         AppearanceSheet(fontSize: $fontSize, theme: $theme, readerFont: $readerFont,
                         customFontFamily: customFontFamilyBinding, lineHeight: $lineHeight,
                         paperTexture: $paperTexture,
-                        handsFreeButton: $handsFreeButton,
                         quoteMode: $quoteModeEnabled,
                         onAccentColorChange: { pushAppearanceToServer() })
-            .presentationDetents([.height(680), .large])
+            .presentationDetents([.height(600), .large])
             .presentationDragIndicator(.visible)
     }
 
@@ -3302,8 +3295,7 @@ struct ArticleReaderView: View {
 
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                // Platz für die schwebenden Buttons oben rechts (`topButtons`).
-                Color.clear.frame(height: safeAreaTop + 55)
+                Color.clear.frame(height: safeAreaTop + 12)
 
                 VStack(alignment: .leading, spacing: 18) {
 
@@ -3512,55 +3504,7 @@ struct ArticleReaderView: View {
         return nil
     }
 
-    // MARK: – Schwebender Button oben (Artikelaktionen) und Teilen-Menü
-
-    /// Wie die untere Leiste: beim Runterscrollen weg, beim Hochscrollen und am
-    /// Ende wieder da. Im Freihand-Lesemodus, in der Zitat-Ansicht und während
-    /// der Suche (die Suchleiste sitzt an derselben Stelle) ausgeblendet.
-    private var showTopButtons: Bool {
-        showBottomBar && !autoScroll.isActive && !quote.isActive && !findActive
-    }
-
-    private var topButtons: some View {
-        ZStack {
-            if showTopButtons {
-                Group {
-                    if #available(iOS 26.0, *) {
-                        GlassEffectContainer(spacing: 0) { topButtonRow }
-                    } else {
-                        topButtonRow
-                    }
-                }
-                .transition(.move(edge: .top).combined(with: .opacity))
-            }
-        }
-        .padding(.top, safeAreaTop + 3)
-        .padding(.trailing, 16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-        .ignoresSafeArea()
-    }
-
-    private var topButtonRow: some View {
-        Menu {
-            AnyView(actionMenuItems)
-        } label: {
-            topButtonLabel("ellipsis")
-        }
-        .menuOrder(.fixed)
-        .accessibilityLabel(L("articleReader.topMenu.actions"))
-    }
-
-    private func topButtonLabel(_ icon: String) -> some View {
-        let accent   = Color(hexString: accentColorHex) ?? .red
-        let onAccent = Color(hexString: onAccentHex) ?? .white
-        return Image(systemName: icon)
-            .font(.system(size: 18, weight: .semibold))
-            .foregroundStyle(onAccent)
-            .frame(width: 44, height: 44)
-            .contentShape(Circle())
-            // Bei quadratischem Inhalt ist die Kapsel ein Kreis.
-            .readerBarGlassBackground(tint: accent)
-    }
+    // MARK: – Menüs im Dock (Teilen, Artikelaktionen)
 
     @ViewBuilder
     private var shareMenuItems: some View {
@@ -3627,6 +3571,11 @@ struct ArticleReaderView: View {
                 Label(piperTTS.hasContent ? L("articleReader.sideMenu.stopReadAloud") : L("articleReader.sideMenu.startReadAloud"),
                       systemImage: piperTTS.hasContent ? "speaker.wave.2.fill" : "speaker.wave.2")
             }
+        }
+        Button {
+            startHandsFree()
+        } label: {
+            Label(L("articleReader.handsFree.start"), systemImage: "scroll")
         }
         Button {
             showTagSheet = true
@@ -3737,7 +3686,6 @@ struct ArticleReaderView: View {
         .padding(.horizontal, 20)
         .padding(.bottom, floatingBarBottomPadding)
         .modifier(HandsFreeLifecycle(controller: autoScroll,
-                                     buttonEnabled: handsFreeButton,
                                      shouldPause: handsFreeShouldPause))
         // Zitat-Ansicht: unter dem Glas keine verwischten Leisten.
         .opacity(quote.isActive ? 0 : 1)
@@ -3814,8 +3762,7 @@ struct ArticleReaderView: View {
             )
             .transition(.move(edge: .top).combined(with: .opacity))
             .animation(.spring(response: 0.35, dampingFraction: 0.8), value: current.requiresLoginDomain)
-            // Unter den schwebenden Buttons oben rechts bleiben.
-            .padding(.top, showTopButtons ? 56 : 8)
+            .padding(.top, 8)
             .padding(.horizontal, 12)
         } else if current.isPaywalled, !paywallSubscribeBannerDismissed,
                   let content = current.content, !content.isEmpty {
@@ -3831,8 +3778,7 @@ struct ArticleReaderView: View {
             )
             .transition(.move(edge: .top).combined(with: .opacity))
             .animation(.spring(response: 0.35, dampingFraction: 0.8), value: current.isPaywalled)
-            // Unter den schwebenden Buttons oben rechts bleiben.
-            .padding(.top, showTopButtons ? 56 : 8)
+            .padding(.top, 8)
             .padding(.horizontal, 12)
         }
     }
@@ -4019,7 +3965,7 @@ struct ArticleReaderView: View {
     }
 
     private enum LandscapeAction: CaseIterable, Identifiable {
-        case archive, share, tags, appearance, handsFree, back
+        case archive, share, tags, appearance, more, back
         var id: Self { self }
         var icon: String {
             switch self {
@@ -4027,7 +3973,7 @@ struct ArticleReaderView: View {
             case .share:      return "square.and.arrow.up"
             case .tags:       return "tag"
             case .appearance: return "textformat.size"
-            case .handsFree:  return "scroll"
+            case .more:       return "ellipsis"
             case .back:       return "chevron.left"
             }
         }
@@ -4037,19 +3983,17 @@ struct ArticleReaderView: View {
             case .share:      return L("articleReader.sideMenu.share")
             case .tags:       return L("articleReader.sideMenu.editTags")
             case .appearance: return L("articleReader.sideMenu.appearance")
-            case .handsFree:  return L("articleReader.handsFree.start")
+            case .more:       return L("articleReader.topMenu.actions")
             case .back:       return L("common.back")
             }
         }
     }
 
-    /// PDF-Artikel haben keine Schrift-/Theme-Einstellungen (wie im Menü oben);
-    /// Freihand-Lesen nur, wenn im Erscheinungsbild eingeschaltet.
+    /// PDF-Artikel haben keine Schrift-/Theme-Einstellungen (wie im „…“-Menü).
     private var landscapeActions: [LandscapeAction] {
         LandscapeAction.allCases.filter {
             switch $0 {
             case .appearance: return !current.isPDF
-            case .handsFree:  return handsFreeButton
             default:          return true
             }
         }
@@ -4141,6 +4085,14 @@ struct ArticleReaderView: View {
                                              bgColor: readerBgColor, fgColor: readerFgColor))
             .contentShape(Circle())
         switch action {
+        case .more:
+            // Dasselbe Menü wie am „…“-Button im Dock.
+            Menu {
+                AnyView(actionMenuItems)
+            } label: { icon }
+                .menuOrder(.fixed)
+                .buttonStyle(.plain)
+                .accessibilityLabel(action.label)
         case .share:
             // Dasselbe Menü wie am Teilen-Button im Dock.
             Menu {
@@ -4188,9 +4140,8 @@ struct ArticleReaderView: View {
             dismiss()
         case .tags:       showTagSheet = true
         case .appearance: showAppearance = true
-        case .handsFree:  startHandsFree()
         case .back:       dismiss()
-        case .share:      break // läuft über das Teilen-Menü
+        case .share, .more: break // laufen über ihr Menü
         }
     }
 
@@ -4198,8 +4149,8 @@ struct ArticleReaderView: View {
     //
     // Schwebende Kapsel mit gleich breiten Icon-Buttons:
     //
-    //  (  ◀     ⬛     📜     ⇪  )
-    //   Back  Archive  Freihand  Share
+    //  (  ◀     ⬛      ⇪     …  )
+    //   Back  Archive  Share  Aktionen
 
     private var bottomBar: some View {
         // Glas in der Akzentfarbe des Users getönt; Icons in der dazu
@@ -4234,20 +4185,6 @@ struct ArticleReaderView: View {
                     .contentShape(Rectangle())
             }
 
-            // ── Optional: Freihand-Lesen (im Erscheinungsbild einschaltbar) ────
-            if handsFreeButton {
-                Button {
-                    startHandsFree()
-                } label: {
-                    Image(systemName: "scroll")
-                        .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(onAccent)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel(L("articleReader.handsFree.start"))
-            }
-
             // ── Button 3: Share ───────────────────────────────────────────────
             Menu {
                 AnyView(shareMenuItems)
@@ -4260,6 +4197,19 @@ struct ArticleReaderView: View {
             }
             .menuOrder(.fixed)
             .accessibilityLabel(L("articleReader.sideMenu.share"))
+
+            // ── Button 4: Artikelaktionen ─────────────────────────────────────
+            Menu {
+                AnyView(actionMenuItems)
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(onAccent)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
+            }
+            .menuOrder(.fixed)
+            .accessibilityLabel(L("articleReader.topMenu.actions"))
         }
         .padding(.horizontal, 8)
         .frame(height: 58)
@@ -5473,16 +5423,12 @@ struct ArticleReaderView: View {
 /// wenn der Button im Erscheinungsbild ausgeschaltet wird oder der Reader zugeht.
 private struct HandsFreeLifecycle: ViewModifier {
     let controller: AutoScrollController
-    let buttonEnabled: Bool
     let shouldPause: Bool
 
     func body(content: Content) -> some View {
         content
             .onChange(of: shouldPause) { _, pause in
                 if pause { controller.pause() }
-            }
-            .onChange(of: buttonEnabled) { _, enabled in
-                if !enabled { controller.stop() }
             }
             .onDisappear { controller.stop() }
     }
@@ -5555,7 +5501,6 @@ private struct AppearanceSheet: View {
     @Binding var customFontFamily: String?
     @Binding var lineHeight: Double
     @Binding var paperTexture: Bool
-    @Binding var handsFreeButton: Bool
     /// Knopf „Zitat-Tafel“ bei markiertem Text (Standard: an).
     @Binding var quoteMode: Bool
     var onAccentColorChange: () -> Void = {}
@@ -5574,7 +5519,6 @@ private struct AppearanceSheet: View {
             fontRow
             lineHeightRow
             paperTextureRow
-            handsFreeRow
             quoteModeRow
             accentColorRow
             Spacer(minLength: 0)
@@ -5585,9 +5529,6 @@ private struct AppearanceSheet: View {
         .background(Color(.systemGroupedBackground))
         .onChange(of: paperTexture) { _, v in
             PreferencesStore.shared.readerPaperTexture = v
-        }
-        .onChange(of: handsFreeButton) { _, v in
-            PreferencesStore.shared.readerHandsFreeButton = v
         }
         .onChange(of: quoteMode) { _, v in
             PreferencesStore.shared.readerQuoteMode = v
@@ -5607,25 +5548,6 @@ private struct AppearanceSheet: View {
             .background(Color(.secondarySystemGroupedBackground))
             .clipShape(RoundedRectangle(cornerRadius: 10))
             Text(L("articleReader.appearance.quoteModeFooter"))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 12)
-        }
-    }
-
-    /// Blendet den Freihand-Button in der Bottom bar ein (Standard: an).
-    @ViewBuilder
-    private var handsFreeRow: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Toggle(isOn: $handsFreeButton) {
-                Label(L("articleReader.appearance.handsFree"), systemImage: "scroll")
-                    .font(.subheadline)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(Color(.secondarySystemGroupedBackground))
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-            Text(L("articleReader.appearance.handsFreeFooter"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 12)

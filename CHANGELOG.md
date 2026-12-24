@@ -19,12 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   capsules in the accent color. Read aloud uses one flat capsule above the
   bar (play/pause, progress, X to stop) instead of the expanded and
   minimized panel.
-- Article view: a floating button at the top right with the article
-  actions; it hides and shows together with the bottom bar. The share button
-  of the bottom bar opens a menu: share, open in browser, copy the original
-  link, share the reading view by link, report the article.
+- Article view: the bottom bar is Back, Archive, Share and "…". Share opens a
+  menu: share, open in browser, copy the original link, share the reading view
+  by link, report the article. "…" holds the article actions, including
+  hands-free reading, which is now always offered; its switch in the
+  appearance sheet is gone.
 - Article view: the side menu on the right edge is gone. Appearance moved to
-  the top button, which also holds "Move to Reading List" for archived
+  the "…" menu, which also holds "Move to Reading List" for archived
   articles and "Rename" for files. The app tour shows the new menu.
 
 ### Added
