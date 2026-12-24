@@ -319,6 +319,16 @@ actor MerlinAPI {
         _ = try await performRaw(req)
     }
 
+    /// Pusht die Wiedergabeposition von Audio/Video (Sekunden + Client-Zeitstempel).
+    func updateMediaPosition(_ id: Int, position: Double, updatedAt: Int) async throws {
+        var req = try makeRequest("/articles/\(id)/media-position", method: "PUT")
+        req.httpBody = try JSONSerialization.data(withJSONObject: [
+            "position": position,
+            "updatedAt": updatedAt,
+        ])
+        _ = try await performRaw(req)
+    }
+
     func searchArticles(_ query: String) async throws -> [Article] {
         guard let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
             return []

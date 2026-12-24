@@ -29,7 +29,15 @@ import Network
 ///   entry; the network monitor retries on the next real reconnect.
 final class ProgressSyncQueue: @unchecked Sendable {
 
-    static let shared = ProgressSyncQueue()
+    /// Leseposition (Fraktion 0…1).
+    static let shared = ProgressSyncQueue(key: "merlin_progress_pending_v1", minChange: 0.005) { id, value, updatedAt in
+        try await MerlinAPI.shared.updateProgress(id, progress: value, updatedAt: updatedAt)
+    }
+
+    /// Wiedergabeposition von Audio/Video (Sekunden), gleiche Regeln wie die Leseposition.
+    static let media = ProgressSyncQueue(key: "merlin_media_pending_v1", minChange: 1) { id, value, updatedAt in
+        try await MerlinAPI.shared.updateMediaPosition(id, position: value, updatedAt: updatedAt)
+    }
 
     private struct Pending: Codable {
         var progress: Double
@@ -41,9 +49,6 @@ final class ProgressSyncQueue: @unchecked Sendable {
 
     /// Minimum seconds between two passes while the reader is scrolling.
     static let pushInterval: TimeInterval = 15
-    /// Positions closer than this (fraction 0…1) to the last pushed one are
-    /// not worth a request.
-    private static let minChange = 0.005
     private static let baseBackoff: TimeInterval = 1
     private static let maxBackoff: TimeInterval = 300
     /// Server-side failures per entry before it is given up.
@@ -51,7 +56,10 @@ final class ProgressSyncQueue: @unchecked Sendable {
 
     /// JSON object keys must be strings, so the pending map is keyed by
     /// `String(articleId)` and converted at the boundary.
-    private let key = "merlin_progress_pending_v1"
+    private let key: String
+    /// Positions closer than this to the last pushed one are not worth a request.
+    private let minChange: Double
+    private let send: @Sendable (Int, Double, Int) async throws -> Void
     private let defaults = UserDefaults.standard
     /// Guards the persisted map and all in-memory state below. Never held
     /// across an `await`.
@@ -70,7 +78,11 @@ final class ProgressSyncQueue: @unchecked Sendable {
     private var lastPushed: [Int: Double] = [:]
     private var wasOnline: Bool?
 
-    private init() {
+    private init(key: String, minChange: Double,
+                 send: @escaping @Sendable (Int, Double, Int) async throws -> Void) {
+        self.key = key
+        self.minChange = minChange
+        self.send = send
         startMonitoring()
     }
 
@@ -101,7 +113,7 @@ final class ProgressSyncQueue: @unchecked Sendable {
         var dict = load()
         let idStr = String(articleId)
         if dict[idStr] == nil, let pushed = lastPushed[articleId],
-           abs(pushed - progress) < Self.minChange {
+           abs(pushed - progress) < minChange {
             return
         }
         dict[idStr] = Pending(progress: progress, updatedAt: updatedAt, failures: nil)
@@ -169,7 +181,7 @@ final class ProgressSyncQueue: @unchecked Sendable {
             guard let id = Int(idStr) else { remove(idStr); continue }
             let outcome: Outcome
             do {
-                try await MerlinAPI.shared.updateProgress(id, progress: entry.progress, updatedAt: entry.updatedAt)
+                try await send(id, entry.progress, entry.updatedAt)
                 outcome = .pushed
             } catch {
                 outcome = Self.classify(error)

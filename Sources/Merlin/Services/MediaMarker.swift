@@ -155,7 +155,7 @@ enum MediaMarker {
             value.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "\"", with: "&quot;")
         }
         let sourceDiv = "<div class=\"merlin-inline-media-source\" data-media-kind=\"video\""
-            + " data-media-delivery=\"\(delivery)\" data-media-src=\"\(escaped(src.absoluteString))\">"
+            + " data-media-hero=\"1\" data-media-delivery=\"\(delivery)\" data-media-src=\"\(escaped(src.absoluteString))\">"
             + link + "</div>"
 
         // Marker ausblenden (vor dem Umbau der Figure, die davor steht – Offsets bleiben gültig).

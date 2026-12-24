@@ -560,6 +560,7 @@ struct SettingsView: View {
         OfflineMutationQueue.shared.removeAll()
         OfflineHighlightQueue.shared.removeAll()
         ProgressSyncQueue.shared.removeAll()
+        ProgressSyncQueue.media.removeAll()
         SettingsSyncQueue.shared.reset()
         await ReminderService.shared.removeAll()
         await ArticleCacheService.shared.clear()

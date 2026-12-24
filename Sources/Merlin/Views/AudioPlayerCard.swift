@@ -64,7 +64,7 @@ struct AudioPlayerCard: View {
     private static let autoHideDelay: Duration = .seconds(3)
 
     private var isActive: Bool { audio.currentArticleId == article.id }
-    private var savedPosition: Double { PreferencesStore.shared.savedAudioPosition(for: article.id) }
+    private var savedPosition: Double { MediaPositionStore.position(for: article) }
 
     var body: some View {
         VStack(spacing: 0) {

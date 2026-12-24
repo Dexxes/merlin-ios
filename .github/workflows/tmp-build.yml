@@ -1,0 +1,11 @@
+name: tmp-build
+on:
+  push:
+    branches: [claude/project-thread-fztc77]
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -scheme Merlin -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep -E "error:|warning:.*Media|BUILD" build.log | sort -u | head -60; exit 1; }
+      - run: grep -E "warning:.*(Media|YouTube|AudioPlayback|ProgressSync)|BUILD" build.log | sort -u | head -30 || true

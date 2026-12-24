@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The playback position of videos is remembered now (ARD/ZDF/Arte player, lead
+  video and YouTube articles), and audio and video positions are synced across
+  devices. Needs merlin-nextcloud with the `media-position` endpoint; follows
+  the "save reading progress" setting.
+
 ### Fixed
 - The TikTok and X logos used as lead image and thumbnail are white instead of
   black in dark mode.
