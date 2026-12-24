@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- The TikTok and X logos used as lead image and thumbnail are white instead of
+  black in dark mode.
 - PDFs that use fonts which are neither embedded nor available on iOS (for
   example printed papers of the Berlin parliament) are readable now. PDFKit
   tore their words apart; those fonts are replaced by Helvetica while the

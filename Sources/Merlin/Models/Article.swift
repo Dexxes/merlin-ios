@@ -209,6 +209,13 @@ struct Article: Identifiable, Codable, Equatable {
         return url
     }
 
+    /// Vorschaubild ist das TikTok- oder X-Logo des Servers (schwarz auf transparent) und muss
+    /// im dunklen Design invertiert werden.
+    var hasBlackLogoImage: Bool {
+        guard let imageUrl else { return false }
+        return imageUrl.contains("/tiktok-preview.png") || imageUrl.contains("/x-preview.png")
+    }
+
     /// true für PDF-Artikel: der Server speichert nur die Quell-URL (`category == "PDF"`), die PDF wird beim
     /// Öffnen von dort geladen (siehe `PDFArticleView`/`PDFCacheService`). Fallback auf die Endung `.pdf`
     /// für Artikel, die ein älterer Server ohne Kategorie angelegt hat.

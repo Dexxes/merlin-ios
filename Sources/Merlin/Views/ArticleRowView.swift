@@ -115,6 +115,7 @@ struct ArticleRowView: View {
                        let imgUrl = URL(string: imgStr) {
                         CachedAsyncImage(url: imgUrl) { img in
                             img.aspectRatio(contentMode: .fill)
+                                .invertedInDarkMode(article.hasBlackLogoImage)
                         } placeholder: {
                             NoImageView()
                         }

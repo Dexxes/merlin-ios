@@ -4508,7 +4508,8 @@ struct ArticleReaderView: View {
               let localURL = ImageCacheService.shared.localURL(for: url)
         else { return content }
 
-        let imgHTML = "<figure><img src=\"\(localURL.lastPathComponent)\" alt=\"\"></figure>\n"
+        let figureClass = current.hasBlackLogoImage ? " class=\"merlin-black-logo\"" : ""
+        let imgHTML = "<figure\(figureClass)><img src=\"\(localURL.lastPathComponent)\" alt=\"\"></figure>\n"
         return imgHTML + content
     }
 
@@ -5164,6 +5165,7 @@ struct ArticleReaderView: View {
             figure { margin: 1em 0 0; }
             figure:first-child { margin-top: 0; }
             figure img { display: block; margin-bottom: 0; }
+            \(effectiveDark ? "figure.merlin-black-logo img { filter: invert(1); }" : "")
             figcaption { font-size: 0.75em; line-height: 1.4; color: \(accentText); text-align: left; margin-top: 2px; margin-bottom: 1em; }
             /* ── Titelbild auf Akzentfläche, randlos, danach Tonstufen ── */
             body > figure:first-child,

@@ -83,6 +83,7 @@ struct ArticleCardView: View {
                            let imgUrl = URL(string: imgStr) {
                             CachedAsyncImage(url: imgUrl) { img in
                                 img.scaledToFill()
+                                    .invertedInDarkMode(article.hasBlackLogoImage)
                             } placeholder: {
                                 NoImageView()
                             }
