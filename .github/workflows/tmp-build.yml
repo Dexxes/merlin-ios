@@ -1,0 +1,8 @@
+name: tmp-build
+on: { push: { branches: ['claude/project-thread-1voqfo'] } }
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -scheme Merlin -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD" | head -40; exit ${PIPESTATUS[0]}
