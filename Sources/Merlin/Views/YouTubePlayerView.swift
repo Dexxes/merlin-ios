@@ -7,6 +7,8 @@ struct YouTubePlayerState: Identifiable {
     let id = UUID()
     let videoId: String
     let startSeconds: Int?
+    /// Gesetzt, wenn die Position gemerkt werden soll (das Video ist der Artikel selbst).
+    let articleId: Int?
     /// Frame der angetippten Vorschaukarte im Koordinatensystem des Reader-WebViews.
     /// Ändert sich bei Layoutänderungen (Bilder laden nach, Drehen), daher `var`.
     var rect: CGRect
@@ -42,7 +44,7 @@ struct YouTubePlayerView: View {
             Color.black
 
             if let url = Self.embedURL(for: state) {
-                YouTubeWebView(url: url)
+                YouTubeWebView(url: url, articleId: state.articleId)
             } else {
                 // Kein konfigurierter Server – rewriteYouTubeEmbeds() prüft
                 // denselben Guard schon vor der Platzhalter-Erzeugung, sollte
@@ -102,6 +104,9 @@ struct YouTubePlayerView: View {
 
 private struct YouTubeWebView: UIViewRepresentable {
     let url: URL
+    let articleId: Int?
+
+    func makeCoordinator() -> Coordinator { Coordinator(articleId: articleId) }
 
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
@@ -111,12 +116,59 @@ private struct YouTubeWebView: UIViewRepresentable {
         config.allowsInlineMediaPlayback = true
         // Autoplay: der Nutzer hat die Vorschaukarte bereits angetippt.
         config.mediaTypesRequiringUserActionForPlayback = []
+        if articleId != nil {
+            // Auch in Unterframes: der Player steckt beim Proxy in einem iframe von YouTube.
+            config.userContentController.addUserScript(WKUserScript(
+                source: Self.positionScript, injectionTime: .atDocumentEnd, forMainFrameOnly: false))
+            config.userContentController.add(context.coordinator, name: "mediaPosition")
+        }
         let wv = WKWebView(frame: .zero, configuration: config)
         wv.isOpaque = false
         wv.backgroundColor = .black
         wv.scrollView.isScrollEnabled = false
         wv.load(URLRequest(url: url))
         return wv
+    }
+
+    static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "mediaPosition")
+        ProgressSyncQueue.media.flush()
+    }
+
+    /// Meldet den Stand des `<video>` im YouTube-Player; Werbung läuft im selben Element
+    /// und zählt nicht.
+    private static let positionScript = #"""
+    (function(){
+      if(!/(^|\.)youtube(-nocookie)?\.com$/.test(location.hostname))return;
+      var last=0;
+      function report(event,flush){
+        var v=event.target;
+        if(v.tagName!=='VIDEO'||document.querySelector('.ad-showing'))return;
+        if(!flush&&Math.abs(v.currentTime-last)<5)return;
+        last=v.currentTime;
+        window.webkit.messageHandlers.mediaPosition.postMessage(
+          {position:v.currentTime,duration:isFinite(v.duration)?v.duration:0,flush:flush});
+      }
+      document.addEventListener('timeupdate',function(e){report(e,false);},true);
+      document.addEventListener('pause',function(e){report(e,true);},true);
+      document.addEventListener('ended',function(e){report(e,true);},true);
+    })();
+    """#
+
+    final class Coordinator: NSObject, WKScriptMessageHandler {
+        private let articleId: Int?
+
+        init(articleId: Int?) {
+            self.articleId = articleId
+        }
+
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard let articleId, let body = message.body as? [String: Any],
+                  let position = body["position"] as? Double, position > 1 || body["flush"] as? Bool == true
+            else { return }
+            MediaPositionStore.save(position, duration: body["duration"] as? Double ?? 0,
+                                    for: articleId, flush: body["flush"] as? Bool ?? false)
+        }
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {

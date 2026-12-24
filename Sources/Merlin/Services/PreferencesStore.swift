@@ -227,6 +227,7 @@ final class PreferencesStore: @unchecked Sendable {
     func clearReadingPositions() {
         let keys = defaults.dictionaryRepresentation().keys.filter {
             $0.hasPrefix("merlin_pos_") || $0.hasPrefix("merlin_pct_") || $0.hasPrefix("merlin_pcts_")
+                || $0.hasPrefix("merlin_audio_pos_") || $0.hasPrefix("merlin_audio_ts_")
         }
         keys.forEach { defaults.removeObject(forKey: $0) }
     }
@@ -254,19 +255,24 @@ final class PreferencesStore: @unchecked Sendable {
         defaults.set(timestampMillis, forKey: "merlin_pcts_\(articleId)")
     }
 
-    // MARK: – Audio playback (position per article + global speed)
+    // MARK: – Media playback (position per article + global audio speed)
+    //
+    // Lokaler Stand für Audio und Video; Abgleich mit dem Server: `MediaPositionStore`.
+    // Die Schlüssel heißen noch „audio“, damit gemerkte Positionen erhalten bleiben.
 
-    /// Zuletzt gehörte Position (Sekunden) eines Audio-Artikels; 0 = von vorn.
-    func savedAudioPosition(for articleId: Int) -> Double {
+    /// Zuletzt gehörte/gesehene Position (Sekunden) eines Artikels; 0 = von vorn.
+    func savedMediaPosition(for articleId: Int) -> Double {
         defaults.double(forKey: "merlin_audio_pos_\(articleId)")
     }
 
-    func saveAudioPosition(_ seconds: Double, for articleId: Int) {
-        if seconds > 1 {
-            defaults.set(seconds, forKey: "merlin_audio_pos_\(articleId)")
-        } else {
-            defaults.removeObject(forKey: "merlin_audio_pos_\(articleId)")
-        }
+    /// Epoch-Millis des Stands (0 = nie bzw. von einer Version ohne Sync gespeichert).
+    func savedMediaTimestamp(for articleId: Int) -> Int {
+        defaults.integer(forKey: "merlin_audio_ts_\(articleId)")
+    }
+
+    func saveMediaPosition(_ seconds: Double, updatedAt: Int, for articleId: Int) {
+        defaults.set(seconds, forKey: "merlin_audio_pos_\(articleId)")
+        defaults.set(updatedAt, forKey: "merlin_audio_ts_\(articleId)")
     }
 
     /// Wiedergabegeschwindigkeit (0,75–2,0), gilt für alle Audio-Artikel.

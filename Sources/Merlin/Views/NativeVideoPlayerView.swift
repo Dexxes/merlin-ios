@@ -43,6 +43,7 @@ struct NativeVideoPlayerCard: View {
     @State private var variants: [MerlinAPI.VideoStreamVariant] = []
     @State private var selectedIndex = 0
     @State private var player: AVPlayer?
+    @State private var tracker: MediaPositionTracker?
     @State private var phase: LoadPhase = .idle
     @State private var showCover = true
     @State private var isFullScreen = false
@@ -84,6 +85,7 @@ struct NativeVideoPlayerCard: View {
                                 .contentShape(Rectangle())
                                 .onTapGesture {
                                     showCover = false
+                                    tracker?.resume()
                                     player.play()
                                 }
                             } else {
@@ -137,6 +139,8 @@ struct NativeVideoPlayerCard: View {
         .task(id: articleId) {
             await load()
         }
+        // Reader geschlossen (auch beim Wechsel ins Vollbild, deshalb läuft die Beobachtung weiter).
+        .onDisappear { tracker?.flush() }
         .fullScreenCover(isPresented: $isFullScreen) {
             if let player {
                 NativeVideoFullScreenView(player: player, isPresented: $isFullScreen)
@@ -158,6 +162,8 @@ struct NativeVideoPlayerCard: View {
     private func load() async {
         phase = .loading
         variants = []
+        tracker?.stop()
+        tracker = nil
         player = nil
 
         do {
@@ -181,7 +187,10 @@ struct NativeVideoPlayerCard: View {
     private func loadPlayer(for variant: MerlinAPI.VideoStreamVariant) {
         guard let url = URL(string: variant.url) else { return }
         let item = AVPlayerItem(url: url)
-        player = AVPlayer(playerItem: item)
+        tracker?.stop()
+        let newPlayer = AVPlayer(playerItem: item)
+        player = newPlayer
+        tracker = MediaPositionTracker(player: newPlayer, articleId: articleId)
         showCover = true
 
         // Arte liefert mehrsprachige Untertitelspuren im selben Manifest — ohne explizite

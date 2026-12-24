@@ -811,6 +811,28 @@ private let merlinYoutubeTapJS: String = #"""
 private let merlinInlineMediaJS: String = #"""
 (function(){
   var PLAYABLE='merlin-inline-media--playable';
+  // Aufmacher-Video: Position merken. Beim ersten Start fragt die Seite die
+  // gemerkte Stelle an (Antwort: merlinResumeMedia), erst danach wird gemeldet.
+  function trackPosition(media){
+    var asked=false,resumed=false,last=0;
+    function post(data){window.webkit.messageHandlers.mediaPosition.postMessage(data);}
+    function report(flush){
+      if(!resumed||media.readyState<1)return;
+      if(!flush&&Math.abs(media.currentTime-last)<5)return;
+      last=media.currentTime;
+      post({position:media.currentTime,duration:isFinite(media.duration)?media.duration:0,flush:flush});
+    }
+    media.addEventListener('play',function(){
+      if(!asked){asked=true;post({start:true});}
+    });
+    window.merlinResumeMedia=function(seconds){
+      function seek(){if(seconds>1)media.currentTime=seconds;last=seconds;resumed=true;}
+      if(media.readyState>=1)seek();else media.addEventListener('loadedmetadata',seek,{once:true});
+    };
+    media.addEventListener('timeupdate',function(){report(false);});
+    media.addEventListener('pause',function(){report(true);});
+    media.addEventListener('ended',function(){report(true);});
+  }
   document.querySelectorAll('figure.merlin-inline-media').forEach(function(figure){
     if(figure.querySelector('merlin-inline-player'))return;
     var source=figure.querySelector('div.merlin-inline-media-source[data-media-kind]');
@@ -829,6 +851,7 @@ private let merlinInlineMediaJS: String = #"""
     var poster=figure.querySelector('img');
     if(kind==='video'&&poster&&(poster.currentSrc||poster.src))media.poster=poster.currentSrc||poster.src;
     media.src=src;
+    if(source.hasAttribute('data-media-hero'))trackPosition(media);
 
     var player=document.createElement('merlin-inline-player');
     player.className='merlin-inline-player--'+kind;
@@ -1560,6 +1583,8 @@ struct ArticleWebView: UIViewRepresentable {
         config.userContentController.add(
             WeakMessageHandler(context.coordinator), name: "imageTap")
         config.userContentController.add(
+            WeakMessageHandler(context.coordinator), name: "mediaPosition")
+        config.userContentController.add(
             WeakMessageHandler(context.coordinator), name: "youtubeTap")
         config.userContentController.add(
             WeakMessageHandler(context.coordinator), name: "youtubeRect")
@@ -1695,6 +1720,20 @@ weak var webView:   WKWebView?
                                     didReceive message: WKScriptMessage) {
             if message.name == "toggleUI" {
                 DispatchQueue.main.async { [weak self] in self?.onToggleUI?() }
+                return
+            }
+
+            // Aufmacher-Video im Text (merlinInlineMediaJS): Position merken/fortsetzen.
+            if message.name == "mediaPosition", let body = message.body as? [String: Any] {
+                if body["start"] != nil {
+                    let position = MediaPositionStore.position(for: articleId)
+                    message.webView?.evaluateJavaScript(
+                        "window.merlinResumeMedia && window.merlinResumeMedia(\(position))",
+                        completionHandler: nil)
+                } else if let position = body["position"] as? Double {
+                    MediaPositionStore.save(position, duration: body["duration"] as? Double ?? 0,
+                                            for: articleId, flush: body["flush"] as? Bool ?? false)
+                }
                 return
             }
 
@@ -2376,7 +2415,12 @@ struct ArticleReaderView: View {
                             lightboxState = LightboxState(initialIndex: idx, imageURLs: srcs)
                         },
                         onYouTubeTapped: { videoId, start, rect in
-                            youtubePlayerState = YouTubePlayerState(videoId: videoId, startSeconds: start, rect: rect)
+                            // Nur das Video, das der Artikel selbst ist, merkt sich die Position.
+                            let isMain = isMainYouTubeVideo(videoId)
+                            let saved = isMain ? Int(MediaPositionStore.position(for: current.id)) : 0
+                            youtubePlayerState = YouTubePlayerState(
+                                videoId: videoId, startSeconds: saved > 1 ? saved : start,
+                                articleId: isMain ? current.id : nil, rect: rect)
                         },
                         onYouTubeRectChanged: { rect in
                             youtubePlayerState?.rect = rect
@@ -2948,7 +2992,10 @@ struct ArticleReaderView: View {
         // ── Support-Infobox (Abo-/Spendenlink) ──────────────────────────────
         .task(id: current.id) {
             supportBox = nil
-            supportBox = (try? await MerlinAPI.shared.getArticle(current.id))?.supportBox
+            let fresh = try? await MerlinAPI.shared.getArticle(current.id)
+            // Stand im Audio/Video von anderen Geräten übernehmen, bevor er gebraucht wird.
+            if let fresh { MediaPositionStore.merge(fresh) }
+            supportBox = fresh?.supportBox
         }
         // ── Erinnerungen ───────────────────────────────────────────────────
         .task {
@@ -3196,6 +3243,14 @@ struct ArticleReaderView: View {
     /// Audio-Quelle des Artikels: Marker im Content (synchron) oder per `/media` aufgelöst.
     private var audioSource: AudioSource? {
         MediaMarker.inlineAudioSource(from: current.content) ?? fetchedAudioSource
+    }
+
+    /// true, wenn `videoId` das Video des Artikels ist (URL oder Medien-Marker), nicht eines
+    /// unter mehreren im Text.
+    private func isMainYouTubeVideo(_ videoId: String) -> Bool {
+        if current.url.contains(videoId) { return true }
+        guard let content = current.content, let src = MediaMarker.parse(content)?.src else { return false }
+        return src.absoluteString.contains(videoId)
     }
 
     private var hasNativeAudio: Bool { audioSource != nil && !current.isPDF }
@@ -4429,6 +4484,7 @@ struct ArticleReaderView: View {
     private func persistScrollProgress(flush: Bool) {
         scrollSaveWorkItem?.cancel()
         scrollSaveWorkItem = nil
+        if flush { ProgressSyncQueue.media.flush() }
         // Respektiert die `saveProgress`-Einstellung (bisher hatte sie keine
         // Wirkung – sie wurde nur in den Settings gelesen, nie im Reader geprüft).
         guard PreferencesStore.shared.saveProgress else {

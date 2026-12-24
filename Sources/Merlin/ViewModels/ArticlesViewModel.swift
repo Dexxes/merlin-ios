@@ -226,6 +226,7 @@ final class ArticlesViewModel {
         _ = OfflineHighlightQueue.shared
         _ = SettingsSyncQueue.shared
         _ = ProgressSyncQueue.shared
+        _ = ProgressSyncQueue.media
     }
 
     // MARK: – State
