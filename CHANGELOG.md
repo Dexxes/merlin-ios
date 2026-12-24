@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- PDFs that use fonts which are neither embedded nor available on iOS (for
+  example printed papers of the Berlin parliament) are readable now. PDFKit
+  tore their words apart; those fonts are replaced by Helvetica while the
+  document is shown. The cached file stays unchanged.
 - Read aloud no longer breaks off in the middle of an article. The player
   stopped at the length the audio file had when it was opened; it now reopens
   the file and carries on. A download that fails is reported instead of ending

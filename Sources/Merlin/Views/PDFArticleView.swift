@@ -166,7 +166,7 @@ struct PDFArticleView: View {
     private func load() async {
         do {
             let file = try await PDFCacheService.shared.fetch(sourceURL)
-            guard let document = PDFDocument(url: file) else {
+            guard let document = await Self.open(file) else {
                 // Unreadable file: drop it so "Try again" downloads a fresh copy.
                 await PDFCacheService.shared.remove(sourceURL)
                 phase = .failed
@@ -178,6 +178,19 @@ struct PDFArticleView: View {
         } catch {
             phase = .failed
         }
+    }
+
+    /// Öffnet die Datei, dabei fehlende Schriften ersetzt (`PDFFontSubstitution`, nur im
+    /// Speicher). Lässt sich die ergänzte Fassung nicht lesen, gilt die Datei selbst.
+    private static func open(_ file: URL) async -> PDFDocument? {
+        let patched = await Task.detached(priority: .userInitiated) { () -> Data? in
+            guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return nil }
+            return PDFFontSubstitution.patched(data) { UIFont(name: $0, size: 12) != nil }
+        }.value
+        let original = PDFDocument(url: file)
+        guard let patched, let original, let document = PDFDocument(data: patched),
+              document.pageCount == original.pageCount else { return original }
+        return document
     }
 
     // MARK: – Highlights
