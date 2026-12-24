@@ -19,9 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   capsules in the accent color. Read aloud uses one flat capsule above the
   bar (play/pause, progress, X to stop) instead of the expanded and
   minimized panel.
-- Article view: two floating buttons at the top right, one menu for sharing
-  and one for article actions. They hide and show together with the bottom
-  bar.
+- Article view: a floating button at the top right with the article
+  actions; it hides and shows together with the bottom bar. The share button
+  of the bottom bar opens a menu: share, open in browser, copy the original
+  link, share the reading view by link, report the article.
 
 ### Added
 - "Read in Merlin" ("Jetzt in Merlin lesen") in the share sheet, also after

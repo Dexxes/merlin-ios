@@ -2790,7 +2790,7 @@ struct ArticleReaderView: View {
                     .transition(.opacity)
             }
 
-            // MARK: Floating top buttons – Teilen und Artikelaktionen
+            // MARK: Floating top button – Artikelaktionen
             // AnyView hält den Typ der Menüs aus dem ohnehin riesigen Typ von
             // `body` heraus: Zu tief verschachtelte View-Typen lassen die
             // Swift-Laufzeit auf dem Gerät mit Stacküberlauf abstürzen.
@@ -3753,7 +3753,7 @@ struct ArticleReaderView: View {
             .padding(.vertical, 4)
     }
 
-    // MARK: – Schwebende Buttons oben (Teilen, Artikelaktionen)
+    // MARK: – Schwebender Button oben (Artikelaktionen) und Teilen-Menü
 
     /// Wie die untere Leiste: beim Runterscrollen weg, beim Hochscrollen und am
     /// Ende wieder da. Im Freihand-Lesemodus, in der Zitat-Ansicht und während
@@ -3782,23 +3782,13 @@ struct ArticleReaderView: View {
     }
 
     private var topButtonRow: some View {
-        HStack(spacing: 10) {
-            Menu {
-                AnyView(shareMenuItems)
-            } label: {
-                topButtonLabel("square.and.arrow.up")
-            }
-            .menuOrder(.fixed)
-            .accessibilityLabel(L("articleReader.sideMenu.share"))
-
-            Menu {
-                AnyView(actionMenuItems)
-            } label: {
-                topButtonLabel("ellipsis")
-            }
-            .menuOrder(.fixed)
-            .accessibilityLabel(L("articleReader.topMenu.actions"))
+        Menu {
+            AnyView(actionMenuItems)
+        } label: {
+            topButtonLabel("ellipsis")
         }
+        .menuOrder(.fixed)
+        .accessibilityLabel(L("articleReader.topMenu.actions"))
     }
 
     private func topButtonLabel(_ icon: String) -> some View {
@@ -4369,9 +4359,12 @@ struct ArticleReaderView: View {
             .contentShape(Circle())
         switch action {
         case .share:
-            ArticleShareLink(article: current) { icon }
+            // Dasselbe Menü wie am Teilen-Button im Dock.
+            Menu {
+                AnyView(shareMenuItems)
+            } label: { icon }
+                .menuOrder(.fixed)
                 .buttonStyle(.plain)
-                .simultaneousGesture(TapGesture().onEnded { setActionButtonExpanded(false) })
                 .accessibilityLabel(action.label)
         default:
             Button {
@@ -4414,7 +4407,7 @@ struct ArticleReaderView: View {
         case .appearance: showAppearance = true
         case .handsFree:  startHandsFree()
         case .back:       dismiss()
-        case .share:      break // läuft über ArticleShareLink
+        case .share:      break // läuft über das Teilen-Menü
         }
     }
 
@@ -4473,13 +4466,16 @@ struct ArticleReaderView: View {
             }
 
             // ── Button 3: Share ───────────────────────────────────────────────
-            ArticleShareLink(article: current) {
+            Menu {
+                AnyView(shareMenuItems)
+            } label: {
                 Image(systemName: "square.and.arrow.up")
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(onAccent)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
             }
+            .menuOrder(.fixed)
             .accessibilityLabel(L("articleReader.sideMenu.share"))
         }
         .padding(.horizontal, 8)
