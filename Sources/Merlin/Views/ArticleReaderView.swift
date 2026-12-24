@@ -1,4 +1,5 @@
 import SwiftUI
+import MerlinShared
 import WebKit
 import AVFoundation
 import NaturalLanguage
@@ -2347,6 +2348,8 @@ struct ArticleReaderView: View {
                     .accessibilityHidden(true)
 
                 deferred { articleHeader }
+
+                GeniosSearchRow(article: current, credentialsSheetShown: showSiteCredentialsSheet)
 
                 if !current.isPDF, let source = audioSource {
                     audioPlayerCard(source: source)
@@ -5885,6 +5888,51 @@ private struct ReaderUndoToast: View {
         .background(bgColor.opacity(0.95), in: Capsule())
         .overlay(Capsule().strokeBorder(Color(.separator).opacity(0.4), lineWidth: 0.5))
         .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
+    }
+}
+
+// MARK: – Genios search
+
+/// „Bei Genios suchen“ für Titel, die die VÖBB über Genios führt (GeniosSearch).
+/// Entfällt, wenn für die Website ein eigener Login funktioniert.
+private struct GeniosSearchRow: View {
+    let article: Article
+    /// Nach dem Schließen der Zugangsdaten neu laden.
+    let credentialsSheetShown: Bool
+
+    /// `nil`, bis die Zugangsdaten geladen sind.
+    @State private var loginDomains: [String]?
+
+    private var searchURL: URL? {
+        guard let loginDomains, !article.isProcessing, article.fileId == nil else { return nil }
+        let authors = article.authors?.map(\.name) ?? []
+        return GeniosSearch.url(
+            articleURL: article.url,
+            title: article.title,
+            authors: authors.isEmpty ? [article.author].compactMap { $0 } : authors,
+            siteName: article.siteName,
+            publishedAt: article.publishedAt,
+            loginDomains: loginDomains
+        )
+    }
+
+    var body: some View {
+        // VStack statt Group: `.task` braucht eine View, die auch ohne Button da ist.
+        VStack(spacing: 0) {
+            if let searchURL {
+                Link(destination: searchURL) {
+                    Label(L("articleReader.searchOnGenios"), systemImage: "magnifyingglass")
+                }
+                .buttonStyle(.bordered)
+                .padding(.vertical, 8)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .task(id: "\(article.id)|\(credentialsSheetShown)") {
+            guard !credentialsSheetShown else { return }
+            let response = try? await MerlinAPI.shared.getSiteCredentials()
+            loginDomains = response?.credentials.filter { $0.status == "ok" }.map(\.domain) ?? []
+        }
     }
 }
 

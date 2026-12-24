@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- "Search on Genios" button in the reader for newspapers and magazines that
+  Berlin's public libraries (VÖBB) offer through GENIOS. It opens the search in
+  the browser with the author and the publication week; you sign in with your own
+  library card. Not shown for sites where your own subscription login works.
+
 ### Fixed
 - The TikTok and X logos used as lead image and thumbnail are white instead of
   black in dark mode.

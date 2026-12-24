@@ -1,0 +1,15 @@
+name: tmp-genios
+on:
+  push:
+    branches: [claude/project-thread-d7be37]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -scheme Merlin -destination 'generic/platform=iOS Simulator' build | grep -E 'error:|warning: .*Genios|BUILD' ; test ${PIPESTATUS[0]} -eq 0

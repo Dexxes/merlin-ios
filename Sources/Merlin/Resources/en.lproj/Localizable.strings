@@ -193,6 +193,7 @@
 "articleReader.pdf.loading" = "Loading PDF…";
 "articleReader.pdf.openBrowser" = "Open in browser";
 "articleReader.pdf.retry" = "Try again";
+"articleReader.searchOnGenios" = "Search on Genios";
 "articleReader.shareLink.createButton" = "Create Share Link";
 "articleReader.shareLink.expiresOn" = "Expires On";
 "articleReader.shareLink.explainer" = "Create a public link to share this article with anyone, even without a Merlin account.";
