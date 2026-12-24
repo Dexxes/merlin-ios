@@ -44,6 +44,10 @@ extension View {
 
 struct CardViewBottomBar: View {
     let viewModel: ArticlesViewModel
+    /// Akzentfarbe des Nutzers (Erscheinungsbild), wie Fortschrittsbalken und Platzhalter.
+    @AppStorage("merlin_accent_progress_color") private var accentColorHex: String = "#FF3B30"
+
+    private var accent: Color { Color(hexString: accentColorHex) ?? .accentColor }
 
     private var groups: [ContentGroup] {
         CredentialsStore.shared.supportsNextcloudOnlyFeatures
@@ -84,7 +88,7 @@ struct CardViewBottomBar: View {
                 .foregroundStyle(isActive ? Color.white : Color.primary)
                 .frame(width: 40, height: 40)
                 .background {
-                    if isActive { Circle().fill(Color.accentColor) }
+                    if isActive { Circle().fill(accent) }
                 }
                 .contentShape(Circle())
         }
