@@ -2264,7 +2264,7 @@ struct ArticleReaderView: View {
     /// Lokal (nicht persistiert) — Nutzer hat die Paywall-Warnung für diese Ansicht weggewischt.
     @State private var paywallBannerDismissed = false
     @State private var showSiteCredentialsSheet = false
-    /// Domains mit funktionierendem eigenem Login; `nil`, bis geladen (siehe geniosURL).
+    /// Domains mit funktionierendem eigenem Login; `nil`, bis geladen (siehe geniosLinks).
     @State private var geniosLoginDomains: [String]?
     @State private var isRetryingAfterPaywall = false
     /// Lokal (nicht persistiert) — Nutzer hat den generischen Bezahlartikel-Hinweis (`isPaywalled`,
@@ -2329,28 +2329,46 @@ struct ArticleReaderView: View {
 
     // MARK: – Genios search
 
-    /// Such-Link für Titel, die die VÖBB über Genios führt (GeniosSearch). `nil` auch,
+    /// Ein Such-Link je Genios-Adresse der angehakten Bibliotheken (GeniosSearch). Leer auch,
     /// solange die Zugangsdaten nicht geladen sind oder ein eigener Login funktioniert.
-    private var geniosURL: URL? {
-        guard let geniosLoginDomains, !current.isProcessing, current.fileId == nil else { return nil }
+    private var geniosLinks: [(name: String, url: URL)] {
+        guard let geniosLoginDomains, !current.isProcessing, current.fileId == nil else { return [] }
         let authors = current.authors?.map(\.name) ?? []
-        return GeniosSearch.url(
-            articleURL: current.url,
-            title: current.title,
-            authors: authors.isEmpty ? [current.author].compactMap { $0 } : authors,
-            siteName: current.siteName,
-            publishedAt: current.publishedAt,
-            loginDomains: geniosLoginDomains
-        )
+        var links: [(name: String, url: URL)] = []
+        for library in GeniosLibraryStore.shared.selected {
+            let url = GeniosSearch.url(
+                articleURL: current.url,
+                title: current.title,
+                authors: authors.isEmpty ? [current.author].compactMap { $0 } : authors,
+                siteName: current.siteName,
+                publishedAt: current.publishedAt,
+                loginDomains: geniosLoginDomains,
+                libraryHost: library.host
+            )
+            if let url, !links.contains(where: { $0.url == url }) {
+                links.append((library.name, url))
+            }
+        }
+        return links
     }
 
+    /// Ein Button, bei mehreren Bibliotheken ein Menü zur Auswahl.
     @ViewBuilder
     private var geniosButton: some View {
-        if let geniosURL {
-            Link(destination: geniosURL) {
-                Label(L("articleReader.searchOnGenios"), systemImage: "magnifyingglass")
+        let links = geniosLinks
+        let label = Label(L("articleReader.searchOnGenios"), systemImage: "magnifyingglass")
+        if links.count > 1 {
+            Menu {
+                ForEach(links, id: \.url) { link in
+                    Link(link.name, destination: link.url)
+                }
+            } label: {
+                label
             }
             .buttonStyle(.bordered)
+        } else if let link = links.first {
+            Link(destination: link.url) { label }
+                .buttonStyle(.bordered)
         }
     }
 

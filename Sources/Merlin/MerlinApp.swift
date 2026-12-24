@@ -174,6 +174,7 @@ struct MerlinApp: App {
                 if CredentialsStore.shared.isConfigured,
                    let serverSettings = try? await MerlinAPI.shared.getSettings() {
                     PreferencesStore.shared.loadFromServer(serverSettings)
+                    await GeniosLibraryStore.shared.refresh()
                     RetentionStore.shared.apply(serverSettings)
 
                     // `sharedViewModel.selectedFilter` wurde oben beim App-Start synchron aus dem

@@ -485,6 +485,7 @@ struct SettingsView: View {
                 // Pull preferences from server and update local state
                 if let serverSettings = try? await MerlinAPI.shared.getSettings() {
                     PreferencesStore.shared.loadFromServer(serverSettings)
+                    await GeniosLibraryStore.shared.refresh()
                     defaultFilter    = PreferencesStore.shared.defaultFilter
                     progressEdge     = PreferencesStore.shared.progressEdge
                     saveProgress     = PreferencesStore.shared.saveProgress

@@ -9,10 +9,12 @@ final class GeniosSearchTests: XCTestCase {
         title: String = "Mietkauf à la Jusos: Die nächste wirre Idee",
         authors: [String] = ["Michael Höfling"],
         publishedAt: String? = "2026-12-08T06:30:00+01:00",
-        loginDomains: [String] = []
+        loginDomains: [String] = [],
+        libraryHost: String = "bib-voebb.genios.de"
     ) -> String? {
         GeniosSearch.url(articleURL: url, title: title, authors: authors, siteName: "WELT",
-                         publishedAt: publishedAt, loginDomains: loginDomains)?.absoluteString
+                         publishedAt: publishedAt, loginDomains: loginDomains,
+                         libraryHost: libraryHost)?.absoluteString
     }
 
     func testAuthorAndDateRange() {
@@ -31,6 +33,15 @@ final class GeniosSearchTests: XCTestCase {
         XCTAssertEqual(search(title: "Streit um Mietendeckel - DER SPIEGEL", authors: [], publishedAt: nil),
                        base + "Streit%20Mietendeckel")
         XCTAssertNil(search(title: "", authors: []))
+    }
+
+    func testLibraryHost() {
+        XCTAssertTrue(search(libraryHost: "bib-muenchen.genios.de")!
+            .hasPrefix("https://bib-muenchen.genios.de/searchResult/Alle?"))
+        XCTAssertNil(search(libraryHost: ""))
+        XCTAssertNil(search(libraryHost: "genios.de.example.org"))
+        XCTAssertEqual(GeniosSearch.selectedIDs(#"["a","b"]"#), ["a", "b"])
+        XCTAssertEqual(GeniosSearch.selectedIDs("kaputt"), [])
     }
 
     func testDomains() {

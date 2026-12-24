@@ -9,9 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - "Search on Genios" button in the reader for paywalled newspapers and magazines that
-  Berlin's public libraries (VÖBB) offer through GENIOS. It opens the search in
-  the browser with the author and the publication week; you sign in with your own
-  library card. Not shown for sites where your own subscription login works.
+  public libraries offer through GENIOS. It appears once you tick a library you
+  have a card for (under the subscription logins, or in the app tour) and opens
+  that library's search in the browser with the author and the publication week;
+  you sign in yourself. Not shown for sites where your own subscription login
+  works.
 
 ### Fixed
 - The TikTok and X logos used as lead image and thumbnail are white instead of

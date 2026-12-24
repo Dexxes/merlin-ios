@@ -1,12 +1,23 @@
 import Foundation
 
-/// Link „Bei Genios suchen“: öffnet die Suche der GENIOS eBib über den Zugang der
-/// Berliner Bibliotheken (VÖBB) im Browser. Die Anmeldung macht der Nutzer selbst,
+/// Eine Bibliothek mit GENIOS eBib (`GET /api/genios-libraries`).
+public struct GeniosLibrary: Codable, Identifiable, Hashable, Sendable {
+    public let id: String
+    public let name: String
+    public let host: String
+
+    public init(id: String, name: String, host: String) {
+        self.id = id
+        self.name = name
+        self.host = host
+    }
+}
+
+/// Link „Bei Genios suchen“: öffnet die Suche der GENIOS eBib einer Bibliothek,
+/// für die der Nutzer einen Ausweis hat, im Browser. Die Anmeldung macht der Nutzer selbst,
 /// Merlin kennt die Bibliotheks-Zugangsdaten nicht und ruft nichts ab.
 /// Gegenstück in merlin-nextcloud: frontend/src/genios.js.
 public enum GeniosSearch {
-    private static let searchURL = "https://bib-voebb.genios.de/searchResult/Alle"
-
     /// Websites mit Bezahlschranke der Titel, die die VÖBB über Genios anbietet
     /// (https://www.voebb.de/online-zeitschriften, Stand Dezember 2026). Subdomains zählen mit.
     /// Frei lesbare Seiten (taz.de, focus.de, bunte.de, rollingstone.de,
@@ -38,21 +49,30 @@ public enum GeniosSearch {
         "viele", "warum", "weil", "wenn", "werden", "wieder", "will", "wird", "wollen", "zwischen",
     ]
 
+    /// IDs aus der Einstellung `geniosLibraries` (JSON-Array als String).
+    public static func selectedIDs(_ setting: String) -> [String] {
+        (try? JSONDecoder().decode([String].self, from: Data(setting.utf8))) ?? []
+    }
+
     /// Such-Link für einen Artikel, oder `nil`: Website nicht bei Genios, eigene
     /// Zugangsdaten für sie vorhanden, oder nichts zum Suchen.
     /// - Parameters:
     ///   - authors: Namen in der Reihenfolge des Artikels.
     ///   - publishedAt: ISO-8601-Zeitpunkt, nur der Kalendertag zählt.
     ///   - loginDomains: Domains mit funktionierendem eigenem Login.
+    ///   - libraryHost: Genios-Adresse der Bibliothek, z. B. `bib-voebb.genios.de`.
     public static func url(
         articleURL: String,
         title: String,
         authors: [String],
         siteName: String?,
         publishedAt: String?,
-        loginDomains: [String]
+        loginDomains: [String],
+        libraryHost: String
     ) -> URL? {
-        guard let components = URLComponents(string: articleURL),
+        // Nur an GENIOS-Adressen verlinken, egal was die Liste vom Server enthält.
+        guard libraryHost.range(of: #"^[a-z0-9-]+\.genios\.de$"#, options: .regularExpression) != nil,
+              let components = URLComponents(string: articleURL),
               let scheme = components.scheme?.lowercased(), scheme == "https" || scheme == "http",
               let host = components.host?.lowercased(),
               domains.contains(where: { isWithin(host, $0) }),
@@ -71,7 +91,7 @@ public enum GeniosSearch {
         unreserved.insert(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
         guard let encoded = query.addingPercentEncoding(withAllowedCharacters: unreserved) else { return nil }
 
-        var result = "\(searchURL)?requestText=\(encoded)"
+        var result = "https://\(libraryHost)/searchResult/Alle?requestText=\(encoded)"
         if let publishedAt, let from = day(publishedAt, offset: -daysAround), let to = day(publishedAt, offset: daysAround) {
             result += "&date=from_\(from)&date=to_\(to)"
         }
