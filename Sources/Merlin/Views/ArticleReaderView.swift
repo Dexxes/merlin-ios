@@ -2984,7 +2984,6 @@ struct ArticleReaderView: View {
         .sheet(isPresented: $showSiteCredentialsSheet) {
             SiteCredentialsView(preselectedDomain: current.requiresLoginDomain)
         }
-        .listFlyout(viewModel: viewModel, onNavigate: { dismiss() })
         .modifier(quoteModeLayer)
     }
 

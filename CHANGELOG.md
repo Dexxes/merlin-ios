@@ -24,7 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   by link, report the article. "…" holds the article actions, including
   hands-free reading, which is now always offered; its switch in the
   appearance sheet is gone.
-- Article view: the side menu on the right edge is gone. Appearance moved to
+- Article view: the side menus on both edges are gone (the navigation menu
+  on the left too). Appearance moved to
   the "…" menu, which also holds "Move to Reading List" for archived
   articles and "Rename" for files. The app tour shows the new menu.
 

@@ -7,7 +7,7 @@ import SwiftUI
 /// drücken → „Verschieben nach…“ oder „Tag löschen“. Darunter „Tag-Filter
 /// aufheben“, solange ein Tag gewählt ist.
 ///
-/// Gemeinsam genutzt vom Seitenmenü (ListFlyoutModifier) und dem Tag-Sheet
+/// Genutzt vom Tag-Sheet
 /// der Kartenansicht (`TagNavigationSheet`).
 struct TagNavigationList: View {
     let viewModel: ArticlesViewModel
