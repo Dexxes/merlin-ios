@@ -15,6 +15,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   link that is already in the list opens directly without being saved
   twice. Implemented as a separate action extension (`MerlinRead`) that
   hands the URL to the app via `merlin://read?url=…`.
+- Card view without a navigation bar: the tag filter (top left), search
+  and "+" (top right) float as glass buttons over the cards. The
+  magnifying glass opens a search field in their place, the X closes it
+  and clears the search. At the bottom center a glass bar combines a
+  picker for Text, Video, Audio and Files with the current view
+  (e.g. "Unread"), which opens a menu of the views for that media type.
+  All floating controls hide while scrolling down and come back when
+  scrolling up. The list view keeps its navigation bar and search bar.
+- Card view replaces the side menu: reminders and settings sit next to
+  the tag filter in the top left glass group (the gear also offers list
+  view and the app tour), and a tag button at the right of the bottom bar
+  opens the tag tree as a sheet (select, move, delete, clear the tag
+  filter). The list view uses the same floating glass buttons and bottom
+  bar instead of its navigation bar, search bar and side menu; swiping
+  from the left edge in the article list no longer opens a side menu (the
+  reader keeps it). The gear switches between list and card view. The
+  app tour explains the new controls instead of the side menu.
 - Quote card: selecting text in an article shows a glass "Quote card"
   button next to the highlight toolbar. Tapping it lets colorless frosted
   glass cover the reader and the selected text glides to the
@@ -184,6 +201,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "Open via archive.ph" in the reader's side menu.
 
 ### Fixed
+- Audio articles: the caption below the cover is no longer set in capitals.
+- Instagram embeds are shown at their full height instead of being cut off.
+- Reading progress no longer floods the server with requests. Positions
+  for articles that were deleted on the server (404/410 or another
+  permanent 4xx) are dropped instead of being re-sent every second while
+  reading. While scrolling, the position goes to the server at most every
+  15 seconds and only when it changed; closing the article or leaving the
+  app still sends it right away. Failed pushes wait 1 s, 2 s, 4 s … up to
+  5 minutes, a position is given up after 10 server errors, and only a real
+  reconnect (not every Wi-Fi/cellular handover) triggers a retry.
 - Share extension: no white card unfolds behind the dimmed background any
   more when it opens; the app behind it stays visible under the dimming.
 - Share extension: it asked for the server, username and app password

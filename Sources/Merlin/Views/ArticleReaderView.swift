@@ -1850,7 +1850,7 @@ guard message.name == "highlights",
                 let aid = articleId
 
                 if let highlightId = Int(rawId) {
-                    Task {
+                    Task { [weak self] in
                         do {
                             try await MerlinAPI.shared.deleteHighlight(highlightId)
                             await HighlightCacheService.shared.remove(id: highlightId, articleId: aid)
@@ -2981,7 +2981,7 @@ struct ArticleReaderView: View {
             localIsArchived = article.isArchived
         }
         .onDisappear {
-            persistScrollProgress()
+            persistScrollProgress(flush: true)
         }
         .onChange(of: scenePhase) { old, new in
             // Backgrounding (Home-Button, App-Wechsel, Sperrbildschirm, eingehender
@@ -2992,7 +2992,7 @@ struct ArticleReaderView: View {
             // für "iOS synced Fortschritt zu selten" im Vergleich zum Web-Client, der
             // alle 500ms während des Scrollens pusht statt nur beim Schließen.
             guard old == .active, new != .active else { return }
-            persistScrollProgress()
+            persistScrollProgress(flush: true)
         }
         .confirmationDialog(
             tappedLinkURL?.absoluteString ?? "",
@@ -4646,7 +4646,7 @@ struct ArticleReaderView: View {
     /// billiger nil-Check.
     private func scheduleScrollProgressSave() {
         guard scrollSaveWorkItem == nil else { return }
-        let workItem = DispatchWorkItem { persistScrollProgress() }
+        let workItem = DispatchWorkItem { persistScrollProgress(flush: false) }
         scrollSaveWorkItem = workItem
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: workItem)
     }
@@ -4655,7 +4655,11 @@ struct ArticleReaderView: View {
     /// Aufgerufen aus dem debounced Scroll-Handler, aus `.onDisappear`
     /// (regulärer Reader-Schluss) und aus `.onChange(of: scenePhase)` (App wird
     /// backgrounded, ohne dass die View aus der Hierarchie entfernt wird).
-    private func persistScrollProgress() {
+    /// Lokal wird bei jedem Aufruf gespeichert; zum Server geht es beim
+    /// Scrollen gedrosselt (`flush: false`, höchstens alle
+    /// `ProgressSyncQueue.pushInterval` Sekunden), beim Schließen/Backgrounden
+    /// sofort (`flush: true`).
+    private func persistScrollProgress(flush: Bool) {
         scrollSaveWorkItem?.cancel()
         scrollSaveWorkItem = nil
         // Respektiert die `saveProgress`-Einstellung (bisher hatte sie keine
@@ -4679,11 +4683,16 @@ struct ArticleReaderView: View {
         PreferencesStore.shared.saveScrollTimestamp(now, for: article.id)
         NotificationCenter.default.post(name: .articleProgressDidUpdate, object: article.id)
         // Server-Push über die ProgressSyncQueue: persistiert die Position
-        // zuerst (überlebt das Schließen/Backgrounden) und versucht sofort zu
-        // pushen. Schlägt das offline fehl, bleibt sie vorgemerkt und wird per
-        // NWPathMonitor bei Reconnect erneut gesendet (analog SettingsSyncQueue).
+        // zuerst (überlebt das Schließen/Backgrounden). Beim Scrollen geht
+        // höchstens alle 15 s ein PUT raus (früher ~1 pro Sekunde), beim
+        // Schließen sofort. Schlägt das fehl, bleibt sie vorgemerkt (mit
+        // Backoff, bei Reconnect erneut); 404/410 verwirft die Queue.
         ProgressSyncQueue.shared.enqueue(articleId: article.id, progress: progress, updatedAt: now)
-        Task { await ProgressSyncQueue.shared.retryIfNeeded() }
+        if flush {
+            ProgressSyncQueue.shared.flush()
+        } else {
+            ProgressSyncQueue.shared.pushSoon()
+        }
     }
 
     /// Schreibt alle Appearance-Settings (Theme, Font, FontSize, LineHeight) im Hintergrund auf den Server.
@@ -5302,10 +5311,14 @@ struct ArticleReaderView: View {
           <style>
             *, *::before, *::after { box-sizing: border-box; max-width: 100%; }
             html, body { overflow-x: hidden; }
-            img, video, iframe, embed, object, svg {
+            img, video, embed, object, svg {
               max-width: 100% !important;
               height: auto;
             }
+            /* Kein height:auto für iframes: Instagrams embed.js meldet die Höhe
+               über das height-Attribut, das die Regel sonst überschriebe
+               (iframe bliebe bei 150px). */
+            iframe { max-width: 100% !important; }
             table {
               max-width: 100% !important;
               display: block;
