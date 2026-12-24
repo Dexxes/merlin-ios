@@ -38,6 +38,7 @@ final class GeniosSearchTests: XCTestCase {
         XCTAssertNil(search(url: "https://example.org/a"))
         XCTAssertNil(search(url: "https://notwelt.de/a"))
         XCTAssertNil(search(url: "merlin-file:1"))
+        XCTAssertNil(search(url: "https://taz.de/a"))
         XCTAssertNil(search(loginDomains: ["welt.de"]))
         XCTAssertNotNil(search(loginDomains: ["tagesspiegel.de"]))
     }

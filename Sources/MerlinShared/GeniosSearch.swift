@@ -7,14 +7,16 @@ import Foundation
 public enum GeniosSearch {
     private static let searchURL = "https://bib-voebb.genios.de/searchResult/Alle"
 
-    /// Websites der Titel, die die VÖBB über Genios anbietet
+    /// Websites mit Bezahlschranke der Titel, die die VÖBB über Genios anbietet
     /// (https://www.voebb.de/online-zeitschriften, Stand Dezember 2026). Subdomains zählen mit.
+    /// Frei lesbare Seiten (taz.de, focus.de, bunte.de, rollingstone.de,
+    /// boerse-online.de, brandeins.de) fehlen absichtlich.
     static let domains = [
         "abendblatt.de", "augsburger-allgemeine.de", "berliner-kurier.de", "berliner-zeitung.de",
-        "boerse-online.de", "brandeins.de", "bunte.de", "bz-berlin.de", "cicero.de", "faz.net",
-        "focus.de", "handelsblatt.com", "heise.de", "ksta.de", "maz-online.de",
-        "monde-diplomatique.de", "morgenpost.de", "noz.de", "nzz.ch", "pnp.de", "rollingstone.de",
-        "rp-online.de", "spiegel.de", "stern.de", "sueddeutsche.de", "tagesspiegel.de", "taz.de",
+        "bz-berlin.de", "cicero.de", "faz.net",
+        "handelsblatt.com", "heise.de", "ksta.de", "maz-online.de",
+        "monde-diplomatique.de", "morgenpost.de", "noz.de", "nzz.ch", "pnp.de",
+        "rp-online.de", "spiegel.de", "stern.de", "sueddeutsche.de", "tagesspiegel.de",
         "thueringer-allgemeine.de", "waz.de", "welt.de", "wiwo.de", "zeit.de",
     ]
 
