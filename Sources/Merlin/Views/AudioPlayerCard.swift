@@ -72,7 +72,7 @@ struct AudioPlayerCard: View {
 
             if let caption, !caption.isEmpty {
                 Text(caption)
-                    .font(.system(size: 11, weight: .bold, design: design))
+                    .font(.system(size: 11, weight: .regular, design: design))
                     .tracking(1.0)
                     .foregroundStyle(onAccent)
                     .fixedSize(horizontal: false, vertical: true)

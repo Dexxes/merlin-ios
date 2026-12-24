@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the file and carries on. A download that fails is reported instead of ending
   silently, and a phone call or unplugged headphones pause the playback.
 
+### Changed
+- Article view: smaller title, and the caption of the lead image is no longer
+  bold. The bottom bar and the hands-free reading bar now float as glass
+  capsules in the accent color. Read aloud uses one flat capsule above the
+  bar (play/pause, progress, X to stop) instead of the expanded and
+  minimized panel.
+
 ### Added
 - "Read in Merlin" ("Jetzt in Merlin lesen") in the share sheet, also after
   long-pressing a link and choosing "Share…": the link is saved like a
