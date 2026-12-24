@@ -211,7 +211,7 @@
 "articleReader.find.position" = "%@ von %@";
 "articleReader.find.previous" = "Vorheriger Treffer";
 "articleReader.sideMenu.addFavorite" = "Als Favorit markieren";
-"articleReader.sideMenu.appearance" = "Erscheinungsbild";
+"articleReader.sideMenu.appearance" = "Darstellung";
 "articleReader.sideMenu.archive" = "Archivieren";
 "articleReader.sideMenu.copyLink" = "Link kopieren";
 "articleReader.sideMenu.editReminder" = "Erinnerung ändern…";
@@ -227,7 +227,7 @@
 "articleReader.sideMenu.startReadAloud" = "Vorlesen";
 "articleReader.sideMenu.stopReadAloud" = "Vorlesen stoppen";
 "articleReader.topMenu.actions" = "Artikelaktionen";
-"articleReader.topMenu.appearance" = "Erscheinungsbild anpassen";
+"articleReader.topMenu.appearance" = "Darstellung";
 "articleReader.topMenu.copyOriginalLink" = "Originallink kopieren";
 "articleReader.topMenu.shareReadingView" = "Leseansicht per Link teilen";
 "articleReader.topMenu.favorite" = "Favorisieren";
@@ -306,7 +306,7 @@
 "navigationMenu.tab.text" = "Text";
 "navigationMenu.tab.video" = "Video";
 "navigationMenu.tagsHeader" = "Tags";
-"onboarding.accentColor.body" = "Wähle zum Schluss deine Akzentfarbe für Artikelkopf, untere Leiste und Fortschrittsbalken. Ändern kannst du sie jederzeit im Lesemenü unter Erscheinungsbild.";
+"onboarding.accentColor.body" = "Wähle zum Schluss deine Akzentfarbe für Artikelkopf, untere Leiste und Fortschrittsbalken. Ändern kannst du sie jederzeit im Lesemenü unter Darstellung.";
 "onboarding.accentColor.custom" = "Akzentfarbe";
 "onboarding.accentColor.title" = "Deine Akzentfarbe";
 "onboarding.crossPromo.body" = "Speichere unterwegs über das Teilen-Menü, am Rechner im Browser und aus E-Mails in Thunderbird. Lies dann auf jedem Gerät weiter, wo du aufgehört hast, mit denselben Markierungen und Schlagworten.";
@@ -346,7 +346,7 @@
 "onboarding.step1.title" = "Willkommen bei Merlin!";
 "onboarding.step10.body" = "Setze eine Erinnerung, damit du nicht vergisst, einen Artikel zu lesen. Alle Erinnerungen findest du im Navigationsmenü.";
 "onboarding.step10.title" = "Erinnerungen";
-"onboarding.step11.body" = "Fehlerhafte Formatierung gefunden? Tippe unten auf Teilen und melde den Artikel, damit wir das beheben können.";
+"onboarding.step11.bodyShare" = "Fehlerhafte Formatierung gefunden? Tippe unten auf Teilen und melde den Artikel, damit wir das beheben können.";
 "onboarding.step11.title" = "Artikel melden";
 "onboarding.step12.body" = "Markiere beim Lesen Text: In der Leiste am Bildschirmrand hebst du ihn in einer von fünf Farben hervor oder kommentierst ihn. Tippe eine Hervorhebung an, um Farbe oder Länge zu ändern. Hervorhebungen werden mit deinem Konto synchronisiert.";
 "onboarding.step12.title" = "Hervorhebungen";
@@ -363,7 +363,7 @@
 "onboarding.step7.body" = "Unter „…“ im Dock: favorisieren, im Artikel suchen, vorlesen lassen, freihändig lesen, Tags bearbeiten, Erinnerungen setzen und mehr.";
 "onboarding.step7.title" = "Lesemenü";
 "onboarding.step8.body" = "Passe Schrift, Größe, Design, Papierstruktur und Zeilenabstand an deine Lesevorlieben an. Neben den Voreinstellungen steht dir jede installierte Schrift zur Wahl.";
-"onboarding.step8.title" = "Erscheinungsbild";
+"onboarding.step8.title" = "Darstellung";
 "onboarding.step9.body" = "Organisiere deine Leseliste mit Tags. Füge sie jederzeit über das Lesemenü hinzu oder entferne sie.";
 "onboarding.step9.title" = "Tags";
 "readInMerlin.errorNoUrl" = "In diesem Inhalt wurde kein Link gefunden.";

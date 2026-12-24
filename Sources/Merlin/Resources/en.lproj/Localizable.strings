@@ -227,7 +227,7 @@
 "articleReader.sideMenu.startReadAloud" = "Read Aloud";
 "articleReader.sideMenu.stopReadAloud" = "Stop Reading Aloud";
 "articleReader.topMenu.actions" = "Article actions";
-"articleReader.topMenu.appearance" = "Adjust appearance";
+"articleReader.topMenu.appearance" = "Appearance";
 "articleReader.topMenu.copyOriginalLink" = "Copy original link";
 "articleReader.topMenu.shareReadingView" = "Share reading view via link";
 "articleReader.topMenu.favorite" = "Add to favorites";
@@ -346,7 +346,7 @@
 "onboarding.step1.title" = "Welcome to Merlin!";
 "onboarding.step10.body" = "Set a reminder so you don't forget to read an article. Find all reminders in the navigation menu.";
 "onboarding.step10.title" = "Reminders";
-"onboarding.step11.body" = "Found broken formatting? Tap Share at the bottom and report the article so we can fix that.";
+"onboarding.step11.bodyShare" = "Found broken formatting? Tap Share at the bottom and report the article so we can fix that.";
 "onboarding.step11.title" = "Report Articles";
 "onboarding.step12.body" = "Select text while reading: the bar at the edge of the screen highlights it in one of five colors or lets you comment on it. Tap a highlight to change its color or length. Highlights are synced with your account.";
 "onboarding.step12.title" = "Highlights";

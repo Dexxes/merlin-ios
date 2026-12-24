@@ -100,7 +100,7 @@ private func makeTourSteps(retentionBody: String, isCardView: Bool,
 
     TourStep(systemImage: "exclamationmark.bubble",
              title: L("onboarding.step11.title"),
-             body: L("onboarding.step11.body"),
+             body: L("onboarding.step11.bodyShare"),
              phase: .reader, anchorKey: "dockShare"),
 
     TourStep(systemImage: "scroll",
