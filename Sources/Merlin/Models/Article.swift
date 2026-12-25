@@ -23,6 +23,12 @@ struct ArticleAuthor: Codable, Equatable {
     var bio: String?
 }
 
+/// Stand eines Players mitten im Artikeltext (Sekunden und Epoch-Millis des Schreibens).
+struct InlineMediaPosition: Codable, Equatable {
+    var position: Double
+    var updatedAt: Int
+}
+
 struct Article: Identifiable, Codable, Equatable {
     let id: Int
     var url: String
@@ -61,6 +67,8 @@ struct Article: Identifiable, Codable, Equatable {
     var mediaPosition: Double?
     /// Epoch-Millis des letzten Schreibens von `mediaPosition`.
     var mediaUpdatedAt: Int?
+    /// Stand je Player mitten im Text, Schlüssel ist die Medien-URL; nil bei älteren Servern.
+    var inlineMediaPositions: [String: InlineMediaPosition]?
     /// Domain einer Paywall, an der die Extraktion scheiterte (z. B. "tagesspiegel.de"), oder
     /// nil im Normalfall. Gesetzt vom Server, wenn PaywallLoginRequiredException auftrat und
     /// keine gültigen Zugangsdaten für diese Domain hinterlegt waren (siehe SiteCredentialsView).
@@ -94,7 +102,7 @@ struct Article: Identifiable, Codable, Equatable {
         case id, url, title, content, excerpt, author, authorUrl, authors, siteName, imageUrl
         case isFavorite, isArchived, readingTime, publishedAt, createdAt, updatedAt, archivedAt
         case tags, isProcessing, category, scrollProgress, scrollUpdatedAt
-        case mediaPosition, mediaUpdatedAt
+        case mediaPosition, mediaUpdatedAt, inlineMediaPositions
         case requiresLoginDomain, requiresLoginPage
         case isPaywalled, paywallSubscribeUrl
         case unsupportedSiteDomain
@@ -127,6 +135,7 @@ struct Article: Identifiable, Codable, Equatable {
         scrollUpdatedAt = try c.decodeIfPresent(Int.self, forKey: .scrollUpdatedAt)
         mediaPosition = try? c.decodeIfPresent(Double.self, forKey: .mediaPosition)
         mediaUpdatedAt = try? c.decodeIfPresent(Int.self, forKey: .mediaUpdatedAt)
+        inlineMediaPositions = try? c.decodeIfPresent([String: InlineMediaPosition].self, forKey: .inlineMediaPositions)
         requiresLoginDomain = try c.decodeIfPresent(String.self, forKey: .requiresLoginDomain)
         requiresLoginPage = try c.decodeIfPresent(String.self, forKey: .requiresLoginPage)
         // decodeIfPresent statt decode: ältere Server-Antworten ohne dieses Feld bleiben dekodierbar.
@@ -173,6 +182,7 @@ struct Article: Identifiable, Codable, Equatable {
         try c.encodeIfPresent(scrollUpdatedAt, forKey: .scrollUpdatedAt)
         try c.encodeIfPresent(mediaPosition, forKey: .mediaPosition)
         try c.encodeIfPresent(mediaUpdatedAt, forKey: .mediaUpdatedAt)
+        try c.encodeIfPresent(inlineMediaPositions, forKey: .inlineMediaPositions)
         try c.encodeIfPresent(requiresLoginDomain, forKey: .requiresLoginDomain)
         try c.encodeIfPresent(requiresLoginPage, forKey: .requiresLoginPage)
         try c.encode(isPaywalled, forKey: .isPaywalled)

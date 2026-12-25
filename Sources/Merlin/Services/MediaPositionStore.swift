@@ -20,10 +20,53 @@ enum MediaPositionStore {
     /// Übernimmt den Server-Stand eines Artikels, falls er neuer als der lokale ist.
     @discardableResult
     static func merge(_ article: Article) -> Bool {
+        mergeInline(article)
         guard let position = article.mediaPosition, let updatedAt = article.mediaUpdatedAt,
               updatedAt > PreferencesStore.shared.savedMediaTimestamp(for: article.id) else { return false }
         PreferencesStore.shared.saveMediaPosition(position, updatedAt: updatedAt, for: article.id)
         return true
+    }
+
+    // MARK: – Player mitten im Artikeltext
+
+    /// Artikel, deren Server Stände je Player speichert.
+    private static var inlineSyncArticles: Set<Int> = []
+    private static var inlinePushedAt: [String: Int] = [:]
+    private static let lock = NSLock()
+
+    private static func mergeInline(_ article: Article) {
+        guard let server = article.inlineMediaPositions else { return }
+        lock.lock(); inlineSyncArticles.insert(article.id); lock.unlock()
+        let local = PreferencesStore.shared.savedInlineMediaPositions(for: article.id)
+        for (media, state) in server where state.updatedAt > (local[media]?.updatedAt ?? 0) {
+            PreferencesStore.shared.saveInlineMediaPosition(state, media: media, for: article.id)
+        }
+    }
+
+    static func position(for articleId: Int, media: String) -> Double {
+        PreferencesStore.shared.savedInlineMediaPositions(for: articleId)[media]?.position ?? 0
+    }
+
+    /// Wie `save`, für einen Player im Text. Zum Server höchstens alle 15 s bzw. bei `flush`;
+    /// ein gescheiterter Push wird mit dem nächsten Speichern nachgeholt.
+    static func save(_ seconds: Double, duration: Double, for articleId: Int, media: String, flush: Bool) {
+        guard seconds.isFinite else { return }
+        let nearEnd = duration.isFinite && duration > 0 && seconds > duration - 5
+        let position = seconds <= 1 || nearEnd ? 0 : seconds
+        let now = Int(Date().timeIntervalSince1970 * 1000)
+        PreferencesStore.shared.saveInlineMediaPosition(
+            InlineMediaPosition(position: position, updatedAt: now), media: media, for: articleId)
+
+        let key = "\(articleId)|\(media)"
+        lock.lock()
+        let push = PreferencesStore.shared.saveProgress && inlineSyncArticles.contains(articleId)
+            && (flush || now - (inlinePushedAt[key] ?? 0) >= 15_000)
+        if push { inlinePushedAt[key] = now }
+        lock.unlock()
+        guard push else { return }
+        Task {
+            try? await MerlinAPI.shared.updateMediaPosition(articleId, position: position, updatedAt: now, media: media)
+        }
     }
 
     /// Fragt den Server: die Position, falls dort eine neuere liegt, sonst nil (auch offline).

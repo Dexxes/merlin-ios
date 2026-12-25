@@ -812,11 +812,14 @@ private let merlinYoutubeTapJS: String = #"""
 private let merlinInlineMediaJS: String = #"""
 (function(){
   var PLAYABLE='merlin-inline-media--playable';
-  // Aufmacher-Video: Position merken. Beim ersten Start fragt die Seite die
-  // gemerkte Stelle an (Antwort: merlinResumeMedia), erst danach wird gemeldet.
-  function trackPosition(media){
+  // Position merken, je Player (media = URL, '' beim Aufmacher). Beim ersten
+  // Start fragt die Seite die gemerkte Stelle an (Antwort: merlinResumeMedia),
+  // erst danach wird gemeldet.
+  var resumers={};
+  window.merlinResumeMedia=function(seconds,key){if(resumers[key||''])resumers[key||''](seconds);};
+  function trackPosition(media,key){
     var asked=false,resumed=false,last=0;
-    function post(data){window.webkit.messageHandlers.mediaPosition.postMessage(data);}
+    function post(data){data.media=key;window.webkit.messageHandlers.mediaPosition.postMessage(data);}
     function report(flush){
       if(!resumed||media.readyState<1)return;
       if(!flush&&Math.abs(media.currentTime-last)<5)return;
@@ -826,7 +829,7 @@ private let merlinInlineMediaJS: String = #"""
     media.addEventListener('play',function(){
       if(!asked){asked=true;post({start:true});}
     });
-    window.merlinResumeMedia=function(seconds){
+    resumers[key]=function(seconds){
       function seek(){if(seconds>1)media.currentTime=seconds;last=seconds;resumed=true;}
       if(media.readyState>=1)seek();else media.addEventListener('loadedmetadata',seek,{once:true});
     };
@@ -852,12 +855,13 @@ private let merlinInlineMediaJS: String = #"""
     var poster=figure.querySelector('img');
     if(kind==='video'&&poster&&(poster.currentSrc||poster.src))media.poster=poster.currentSrc||poster.src;
     media.src=src;
-    if(source.hasAttribute('data-media-hero'))trackPosition(media);
+    trackPosition(media,source.hasAttribute('data-media-hero')?'':src);
 
     var player=document.createElement('merlin-inline-player');
     player.className='merlin-inline-player--'+kind;
     player.appendChild(media);
-    figure.insertBefore(player,figure.firstChild);
+    // Audio: das Cover bleibt stehen, die Steuerung folgt darunter.
+    figure.insertBefore(player,kind==='audio'&&poster&&poster.parentNode===figure?poster.nextSibling:figure.firstChild);
     figure.classList.add(PLAYABLE);
 
     media.addEventListener('error',function(){
@@ -1724,16 +1728,26 @@ weak var webView:   WKWebView?
                 return
             }
 
-            // Aufmacher-Video im Text (merlinInlineMediaJS): Position merken/fortsetzen.
+            // Player im Text (merlinInlineMediaJS): Position merken/fortsetzen.
+            // `media` ist leer beim Aufmacher, sonst die URL des Players.
             if message.name == "mediaPosition", let body = message.body as? [String: Any] {
+                let media = body["media"] as? String ?? ""
                 if body["start"] != nil {
-                    let position = MediaPositionStore.position(for: articleId)
+                    let position = media.isEmpty
+                        ? MediaPositionStore.position(for: articleId)
+                        : MediaPositionStore.position(for: articleId, media: media)
+                    let key = (try? JSONEncoder().encode(media)).flatMap { String(data: $0, encoding: .utf8) } ?? "\"\""
                     message.webView?.evaluateJavaScript(
-                        "window.merlinResumeMedia && window.merlinResumeMedia(\(position))",
+                        "window.merlinResumeMedia && window.merlinResumeMedia(\(position), \(key))",
                         completionHandler: nil)
                 } else if let position = body["position"] as? Double {
-                    MediaPositionStore.save(position, duration: body["duration"] as? Double ?? 0,
-                                            for: articleId, flush: body["flush"] as? Bool ?? false)
+                    let duration = body["duration"] as? Double ?? 0
+                    let flush = body["flush"] as? Bool ?? false
+                    if media.isEmpty {
+                        MediaPositionStore.save(position, duration: duration, for: articleId, flush: flush)
+                    } else {
+                        MediaPositionStore.save(position, duration: duration, for: articleId, media: media, flush: flush)
+                    }
                 }
                 return
             }
@@ -5454,6 +5468,9 @@ struct ArticleReaderView: View {
             figure.merlin-inline-media.merlin-inline-media--playable > .mdbg-wrap,
             figure.merlin-inline-media.merlin-inline-media--playable > .merlin-inline-media-source {
               display: none;
+            }
+            figure.merlin-inline-media--audio.merlin-inline-media--playable > img {
+              display: block; max-width: min(100%, 360px); margin-left: auto; margin-right: auto;
             }
             figure.merlin-inline-media > .merlin-inline-media-source {
               margin: 4px 0 1em; font-size: 0.85em;
