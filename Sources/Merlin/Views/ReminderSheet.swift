@@ -18,15 +18,7 @@ struct ReminderSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(QuickReminder.choices(PreferencesStore.shared.reminderTimes), id: \.kind) { choice in
-                                Button(L(choice.kind.localizationKey)) { selectedDate = choice.date }
-                                    .buttonStyle(.bordered)
-                                    .tint(selectedDate == choice.date ? Color.accentColor : Color.secondary)
-                            }
-                        }
-                    }
+                    QuickReminderChips(selectedDate: $selectedDate)
                     DatePicker(
                         L("reminders.sheet.dateTimeLabel"),
                         selection: $selectedDate,
@@ -115,6 +107,32 @@ struct ReminderSheet: View {
         Task { await ReminderService.shared.cancel(for: article.id) }
         currentReminder = nil
         dismiss()
+    }
+}
+
+// MARK: – Quick choices
+
+/// A view of its own: inline, the type checker gives up on the form.
+private struct QuickReminderChips: View {
+    @Binding var selectedDate: Date
+
+    private let choices = QuickReminder.choices(PreferencesStore.shared.reminderTimes)
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(choices.indices, id: \.self) { index in
+                    chip(choices[index].kind, date: choices[index].date)
+                }
+            }
+        }
+    }
+
+    private func chip(_ kind: QuickReminder, date: Date) -> some View {
+        let tint: Color = selectedDate == date ? .accentColor : .secondary
+        return Button(L(String.LocalizationValue(kind.localizationKey))) { selectedDate = date }
+            .buttonStyle(.bordered)
+            .tint(tint)
     }
 }
 

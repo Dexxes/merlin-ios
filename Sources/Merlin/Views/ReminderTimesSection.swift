@@ -28,7 +28,7 @@ struct ReminderTimesSection: View {
 
     private func row(_ kind: QuickReminder, _ path: WritableKeyPath<ReminderTimes, String>) -> some View {
         DatePicker(
-            L(kind.localizationKey),
+            L(String.LocalizationValue(kind.localizationKey)),
             selection: Binding(
                 get: { Self.date(times[keyPath: path]) },
                 set: { new in

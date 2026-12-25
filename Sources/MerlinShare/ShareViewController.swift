@@ -265,7 +265,7 @@ class ShareViewController: UIViewController {
     private func updateReminderRow() {
         let value: String
         if let kind = reminderKind {
-            value = L(kind.localizationKey)
+            value = L(String.LocalizationValue(kind.localizationKey))
         } else {
             value = reminderDate == nil ? L("reminders.quick.off") : L("reminders.quick.custom")
         }
@@ -276,7 +276,7 @@ class ShareViewController: UIViewController {
         }]
         for choice in QuickReminder.choices(reminderTimes) {
             let time = choice.date.formatted(.dateTime.weekday(.abbreviated).hour().minute())
-            actions.append(UIAction(title: L(choice.kind.localizationKey), subtitle: time) { [weak self] _ in
+            actions.append(UIAction(title: L(String.LocalizationValue(choice.kind.localizationKey)), subtitle: time) { [weak self] _ in
                 self?.selectReminder(choice.kind, date: choice.date)
             })
         }

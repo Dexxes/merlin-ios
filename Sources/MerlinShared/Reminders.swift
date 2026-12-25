@@ -1,5 +1,5 @@
 import Foundation
-#if canImport(UserNotifications)
+#if os(iOS)
 import UserNotifications
 #endif
 
@@ -86,7 +86,7 @@ public enum ReminderNotification {
 
     public static func identifier(articleId: Int) -> String { "\(identifierPrefix)\(articleId)" }
 
-    #if canImport(UserNotifications) && !os(Linux)
+    #if os(iOS)
     public static func request(articleId: Int, title: String, body: String, date: Date) -> UNNotificationRequest {
         let content      = UNMutableNotificationContent()
         content.title    = title
