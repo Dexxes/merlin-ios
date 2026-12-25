@@ -24,7 +24,7 @@ import NaturalLanguage
 ///
 /// Ablauf:
 ///   start() → URLSession.bytes(for:) → 8-KB-Blöcke in Temp-Datei →
-///   nach 64 KB: AVPlayer(url: tempFile).play() →
+///   nach 24 KB: AVPlayer(url: tempFile).play() →
 ///   AVPlayerItemDidPlayToEndTime → handleItemEnd(): nachladen, auf Daten
 ///   warten oder beenden
 @MainActor
@@ -71,10 +71,10 @@ final class PiperAudioService: NSObject, ObservableObject {
     /// Mindestzuwachs (≈ 4 s Audio), bevor während des Downloads neu geöffnet wird.
     private let reloadThreshold:     Int64 = 32_768
 
-    /// 64 KB ≈ 8 Sekunden Puffer vor Abspielbeginn (bei 64 kbps).
-    /// Der Piper-Server synthetisiert ca. 5–10× Echtzeit, d.h. der Download
-    /// ist bei Abspielbeginn immer weit voraus – ein kleinerer Puffer reicht völlig.
-    private let playbackThreshold: Int64 = 64_768
+    /// 24 KB ≈ 3–4 Sekunden Puffer vor Abspielbeginn (3 s bei 64 kbps, 4 s bei 48 kbps).
+    /// Der Server synthetisiert deutlich schneller als Echtzeit, der Download ist
+    /// deshalb schnell voraus. Ein größerer Puffer verzögert nur den ersten Ton.
+    private let playbackThreshold: Int64 = 24_000
 
     // MARK: – Public API
 
@@ -287,11 +287,9 @@ final class PiperAudioService: NSObject, ObservableObject {
         // nie den UI-Thread. MainActor.run wird nur für UI-Updates aufgerufen
         // (einmal pro 8-KB-Chunk, damit AVPlayer die Daten möglichst früh sieht).
         //
-        // Warum 8 KB statt 64 KB?
-        //   Der Daemon liefert 8-KB-Chunks (ffmpeg.stdout.read(8192)).
-        //   Mit 64-KB-Flush lag der Threshold-Check (32 KB) immer innerhalb
-        //   des ersten Flush-Blocks → Wiedergabe startete erst nach 64 KB (≈ 8 s)
-        //   statt nach 32 KB (≈ 4 s). Mit 8-KB-Flush greift der Threshold korrekt.
+        // Warum 8-KB-Blöcke?
+        //   Der Schwellwert wird nur nach jedem Block geprüft. Große Blöcke
+        //   würden den Wiedergabestart über den Schwellwert hinaus verzögern.
         var totalReceived:     Int64 = 0
         var playbackStarted          = false
         var firstChunkReceived       = false
