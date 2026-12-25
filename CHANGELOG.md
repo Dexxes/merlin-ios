@@ -40,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   silently, and a phone call or unplugged headphones pause the playback.
 
 ### Changed
+- Read aloud starts sooner: playback begins once about 3–4 seconds of audio have
+  arrived instead of about 10.
 - Article view: smaller title, and the caption of the lead image is no longer
   bold. The bottom bar and the hands-free reading bar now float as glass
   capsules in the accent color. Read aloud uses one flat capsule above the
