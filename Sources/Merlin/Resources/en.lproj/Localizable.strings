@@ -193,6 +193,7 @@
 "articleReader.pdf.loading" = "Loading PDF…";
 "articleReader.pdf.openBrowser" = "Open in browser";
 "articleReader.pdf.retry" = "Try again";
+"articleReader.searchOnGenios" = "Search on Genios";
 "articleReader.shareLink.createButton" = "Create Share Link";
 "articleReader.shareLink.expiresOn" = "Expires On";
 "articleReader.shareLink.explainer" = "Create a public link to share this article with anyone, even without a Merlin account.";
@@ -306,7 +307,7 @@
 "navigationMenu.tab.text" = "Text";
 "navigationMenu.tab.video" = "Video";
 "navigationMenu.tagsHeader" = "Tags";
-"onboarding.accentColor.body" = "Finally, pick your accent color for the article header, bottom bar, and progress bar. You can change it anytime under Appearance in the reader menu.";
+"onboarding.accentColor.body" = "Pick your accent color for the article header, bottom bar, and progress bar. You can change it anytime under Appearance in the reader menu.";
 "onboarding.accentColor.custom" = "Accent Color";
 "onboarding.accentColor.title" = "Your Accent Color";
 "onboarding.crossPromo.body" = "Save from the share menu on the go, in the browser on your computer and from emails in Thunderbird. Then keep reading on any device where you left off, with the same highlights and tags.";
@@ -497,3 +498,9 @@
 "cardView.tags.empty" = "No tags yet.";
 "onboarding.cardControls.title" = "Controls";
 "onboarding.cardControls.body" = "Top left: filter, reminders and settings (switch between list and card view and restart this tour there). Top right: search and add. At the bottom you switch between text, video, audio and files, pick the view and open your tags. The buttons hide while you scroll.";
+"genios.title" = "Library card (Genios)";
+"genios.hint" = "With the Genios database, libraries give access to press articles that are otherwise restricted by a paywall.";
+"genios.searchPrompt" = "Search library or city";
+"genios.noLibraryFound" = "No library found.";
+"onboarding.genios.title" = "Do you have a library card?";
+"onboarding.genios.choose" = "Choose library";

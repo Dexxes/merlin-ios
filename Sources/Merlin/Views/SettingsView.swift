@@ -182,9 +182,6 @@ struct SettingsView: View {
                 } footer: {
                     Text(L("settings.paywall.footer"))
                 }
-                .sheet(isPresented: $showSiteCredentials) {
-                    SiteCredentialsView()
-                }
 
                 // MARK: - App preferences
                 Section {
@@ -376,6 +373,12 @@ struct SettingsView: View {
             }
             .navigationTitle(L("common.settings"))
             .navigationBarTitleDisplayMode(.inline)
+            // Am Form, nicht an der Section: Ein Modifier an einer Section gilt für
+            // jede ihrer Zeilen (Knopf und Fußzeile). Zwei Sheets an derselben
+            // Bindung schließen sich beim ersten Öffnen gleich wieder.
+            .sheet(isPresented: $showSiteCredentials) {
+                SiteCredentialsView()
+            }
             // fullScreenCover statt sheet — nested sheets auf iOS können
             // dazu führen dass beim Schließen des inneren Sheets der äußere
             // mitgeschlossen wird.
@@ -485,6 +488,7 @@ struct SettingsView: View {
                 // Pull preferences from server and update local state
                 if let serverSettings = try? await MerlinAPI.shared.getSettings() {
                     PreferencesStore.shared.loadFromServer(serverSettings)
+                    await GeniosLibraryStore.shared.refresh()
                     defaultFilter    = PreferencesStore.shared.defaultFilter
                     progressEdge     = PreferencesStore.shared.progressEdge
                     saveProgress     = PreferencesStore.shared.saveProgress

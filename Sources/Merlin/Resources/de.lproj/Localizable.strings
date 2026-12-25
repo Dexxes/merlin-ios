@@ -180,7 +180,7 @@
 "articleReader.paywallBanner.retryButton" = "Erneut versuchen";
 "articleReader.paywallSubscribeBanner.archiveButton" = "Archivieren";
 "articleReader.paywallSubscribeBanner.message" = "Dies ist ein Bezahlartikel. Merlin kann ihn nicht automatisch freischalten.";
-"articleReader.paywallSubscribeBanner.subscribeButton" = "Abo abschliessen";
+"articleReader.paywallSubscribeBanner.subscribeButton" = "Abo abschließen";
 "articleReader.pdf.badge" = "PDF";
 "articleReader.pdf.encrypted" = "Diese PDF ist passwortgeschützt und kann hier nicht angezeigt werden.";
 "articleReader.pdf.failed" = "Die PDF konnte nicht geladen werden.";
@@ -193,6 +193,7 @@
 "articleReader.pdf.loading" = "PDF wird geladen…";
 "articleReader.pdf.openBrowser" = "Im Browser öffnen";
 "articleReader.pdf.retry" = "Erneut versuchen";
+"articleReader.searchOnGenios" = "Bei Genios suchen";
 "articleReader.shareLink.createButton" = "Freigabelink erstellen";
 "articleReader.shareLink.expiresOn" = "Läuft ab am";
 "articleReader.shareLink.explainer" = "Erstelle einen öffentlichen Link, um diesen Artikel mit anderen zu teilen – auch ohne Merlin-Konto.";
@@ -306,7 +307,7 @@
 "navigationMenu.tab.text" = "Text";
 "navigationMenu.tab.video" = "Video";
 "navigationMenu.tagsHeader" = "Tags";
-"onboarding.accentColor.body" = "Wähle zum Schluss deine Akzentfarbe für Artikelkopf, untere Leiste und Fortschrittsbalken. Ändern kannst du sie jederzeit im Lesemenü unter Darstellung.";
+"onboarding.accentColor.body" = "Wähle deine Akzentfarbe für Artikelkopf, untere Leiste und Fortschrittsbalken. Ändern kannst du sie jederzeit im Lesemenü unter Darstellung.";
 "onboarding.accentColor.custom" = "Akzentfarbe";
 "onboarding.accentColor.title" = "Deine Akzentfarbe";
 "onboarding.crossPromo.body" = "Speichere unterwegs über das Teilen-Menü, am Rechner im Browser und aus E-Mails in Thunderbird. Lies dann auf jedem Gerät weiter, wo du aufgehört hast, mit denselben Markierungen und Schlagworten.";
@@ -497,3 +498,9 @@
 "cardView.tags.empty" = "Noch keine Tags.";
 "onboarding.cardControls.title" = "Bedienung";
 "onboarding.cardControls.body" = "Oben links findest du Filter, Erinnerungen und Einstellungen (dort wechselst du auch zwischen Listen- und Kartenansicht und startest diese Tour erneut), oben rechts Suche und Hinzufügen. Unten wechselst du zwischen Text, Video, Audio und Dateien, wählst die Ansicht und öffnest deine Tags. Beim Scrollen blenden sich die Knöpfe aus.";
+"genios.title" = "Bibliotheksausweis (Genios)";
+"genios.hint" = "Bibliotheken ermöglichen mit der Genios-Datenbank Zugriff auf Presseartikel, die sonst durch eine Paywall eingeschränkt sind.";
+"genios.searchPrompt" = "Bibliothek oder Stadt suchen";
+"genios.noLibraryFound" = "Keine Bibliothek gefunden.";
+"onboarding.genios.title" = "Hast du einen Bibliotheksausweis?";
+"onboarding.genios.choose" = "Bibliothek auswählen";

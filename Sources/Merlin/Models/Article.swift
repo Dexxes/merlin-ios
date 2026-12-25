@@ -70,9 +70,9 @@ struct Article: Identifiable, Codable, Equatable {
     /// true, wenn der Extractor per Content-Filter-<paywall><marker> einen Bezahlartikel erkannt hat, für dessen
     /// Domain KEINE Login-Unterstützung existiert (siehe requiresLoginDomain oben - beide sind nie gleichzeitig
     /// gesetzt). Merlin kann den Artikel dann nicht automatisch freischalten; der Reader zeigt stattdessen einen
-    /// Hinweis mit den Optionen "Abo abschliessen" (paywallSubscribeUrl) und "Archivieren".
+    /// Hinweis mit den Optionen "Abo abschließen" (paywallSubscribeUrl) und "Archivieren".
     var isPaywalled: Bool
-    /// Ziel-URL zum Abschliessen eines Abos für diese Domain, aus der Content-Filter-Config. Kann fehlen, auch
+    /// Ziel-URL zum Abschließen eines Abos für diese Domain, aus der Content-Filter-Config. Kann fehlen, auch
     /// wenn isPaywalled true ist (Domain ohne hinterlegte Abo-URL).
     var paywallSubscribeUrl: String?
     /// Domain, die in content-filters/$unsupported.xml steht (z. B. "pressreader.com"), oder nil im Normalfall.

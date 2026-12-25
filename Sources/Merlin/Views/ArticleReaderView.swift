@@ -1,4 +1,5 @@
 import SwiftUI
+import MerlinShared
 import WebKit
 import AVFoundation
 import NaturalLanguage
@@ -2302,6 +2303,8 @@ struct ArticleReaderView: View {
     /// Lokal (nicht persistiert) — Nutzer hat die Paywall-Warnung für diese Ansicht weggewischt.
     @State private var paywallBannerDismissed = false
     @State private var showSiteCredentialsSheet = false
+    /// Domains mit funktionierendem eigenem Login; `nil`, bis geladen (siehe geniosLinks).
+    @State private var geniosLoginDomains: [String]?
     @State private var isRetryingAfterPaywall = false
     /// Lokal (nicht persistiert) — Nutzer hat den generischen Bezahlartikel-Hinweis (`isPaywalled`,
     /// Domain OHNE Login-Unterstützung, siehe PaywallSubscribeBanner) für diese Ansicht weggewischt.
@@ -2363,6 +2366,64 @@ struct ArticleReaderView: View {
         AnyView(DeferredView(content: content))
     }
 
+    // MARK: – Genios search
+
+    /// Ein Such-Link je Genios-Adresse der angehakten Bibliotheken (GeniosSearch). Leer auch,
+    /// solange die Zugangsdaten nicht geladen sind oder ein eigener Login funktioniert.
+    private var geniosLinks: [(name: String, url: URL)] {
+        guard let geniosLoginDomains, !current.isProcessing, current.fileId == nil else { return [] }
+        let authors = current.authors?.map(\.name) ?? []
+        var links: [(name: String, url: URL)] = []
+        for library in GeniosLibraryStore.shared.selected {
+            let url = GeniosSearch.url(
+                articleURL: current.url,
+                title: current.title,
+                authors: authors.isEmpty ? [current.author].compactMap { $0 } : authors,
+                siteName: current.siteName,
+                publishedAt: current.publishedAt,
+                loginDomains: geniosLoginDomains,
+                libraryHost: library.host
+            )
+            if let url, !links.contains(where: { $0.url == url }) {
+                links.append((library.name, url))
+            }
+        }
+        return links
+    }
+
+    /// Ein Button, bei mehreren Bibliotheken ein Menü zur Auswahl.
+    @ViewBuilder
+    private var geniosButton: some View {
+        let links = geniosLinks
+        let label = Label(L("articleReader.searchOnGenios"), systemImage: "magnifyingglass")
+        if links.count > 1 {
+            Menu {
+                ForEach(links, id: \.url) { link in
+                    Link(link.name, destination: link.url)
+                }
+            } label: {
+                label
+            }
+            .buttonStyle(.bordered)
+        } else if let link = links.first {
+            Link(destination: link.url) { label }
+                .buttonStyle(.bordered)
+        }
+    }
+
+    /// Ob statt des Textes einer der beiden Paywall-Hinweise erscheint.
+    private var showsPaywallPlaceholder: Bool {
+        (current.content ?? "").isEmpty && !current.isProcessing
+            && (current.requiresLoginDomain != nil || current.isPaywalled)
+    }
+
+    /// Lädt neu, wenn das Zugangsdaten-Sheet geschlossen wird.
+    private func loadLoginDomains() async {
+        guard !showSiteCredentialsSheet else { return }
+        let response = try? await MerlinAPI.shared.getSiteCredentials()
+        geniosLoginDomains = response?.credentials.filter { $0.status == "ok" }.map(\.domain) ?? []
+    }
+
     /// Artikel (HTML, Hinweise): der äußere ScrollView besitzt das ganze Scrollen; Fortschritt,
     /// Positions-Wiederherstellung und das Ein-/Ausblenden der Leisten hängen an ihm.
     @ViewBuilder
@@ -2385,7 +2446,15 @@ struct ArticleReaderView: View {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
 
+                // `.task` hängt am Kopf, weil er immer da ist, der Genios-Button nicht.
                 deferred { articleHeader }
+                    .task(id: "\(current.id)|\(showSiteCredentialsSheet)") { await loadLoginDomains() }
+
+                // Ohne Text bei Paywall steht der Button im Hinweis weiter unten.
+                if !showsPaywallPlaceholder {
+                    geniosButton
+                        .padding(.vertical, 8)
+                }
 
                 if !current.isPDF, let source = audioSource {
                     audioPlayerCard(source: source)
@@ -2486,6 +2555,7 @@ struct ArticleReaderView: View {
                             showSiteCredentialsSheet = true
                         }
                         .buttonStyle(.borderedProminent)
+                        geniosButton
                         Button {
                             retryAfterPaywall()
                         } label: {
@@ -2516,6 +2586,7 @@ struct ArticleReaderView: View {
                             Link(L("articleReader.paywallSubscribeBanner.subscribeButton"), destination: url)
                                 .buttonStyle(.borderedProminent)
                         }
+                        geniosButton
                         Button(L("articleReader.paywallSubscribeBanner.archiveButton")) {
                             archiveFromPaywallBanner()
                         }
@@ -6024,7 +6095,7 @@ private struct PaywallWarningBanner: View {
 /// als Bezahlartikel erkannt wurde (`Article.isPaywalled`), dessen Domain KEINE
 /// Login-Unterstützung hat (sonst zeigte `PaywallWarningBanner` oben stattdessen den
 /// Zugangsdaten-Hinweis). Merlin kann den Artikel nicht automatisch freischalten - der Nutzer
-/// entscheidet zwischen Abo abschliessen (falls eine URL hinterlegt ist) und Archivieren.
+/// entscheidet zwischen Abo abschließen (falls eine URL hinterlegt ist) und Archivieren.
 private struct PaywallSubscribeBanner: View {
     let subscribeUrl: String?
     let onSubscribe: () -> Void

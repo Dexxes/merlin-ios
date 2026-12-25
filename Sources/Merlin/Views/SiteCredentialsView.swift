@@ -12,6 +12,7 @@ struct SiteCredentialsView: View {
     var preselectedDomain: String? = nil
 
     @State private var editingDomain: String? = nil
+    private let genios = GeniosLibraryStore.shared
 
     var body: some View {
         NavigationStack {
@@ -57,6 +58,32 @@ struct SiteCredentialsView: View {
                     }
                 }
 
+                // Immer sichtbar: Fehlt die Liste, steht hier der Grund.
+                Section {
+                    if !genios.libraries.isEmpty {
+                        NavigationLink {
+                            GeniosLibraryPickerView()
+                        } label: {
+                            Label(L("genios.title"), systemImage: "building.columns")
+                        }
+                        ForEach(genios.selected) { library in
+                            Text(library.name)
+                                .foregroundStyle(.secondary)
+                        }
+                    } else {
+                        Label(L("genios.title"), systemImage: "building.columns")
+                        if let loadError = genios.loadError {
+                            Text(loadError)
+                                .foregroundStyle(.red)
+                                .font(.footnote)
+                        } else {
+                            ProgressView()
+                        }
+                    }
+                } footer: {
+                    Text(L("genios.hint"))
+                }
+
                 if let errorMessage = viewModel.errorMessage {
                     Section {
                         Label(errorMessage, systemImage: "exclamationmark.triangle")
@@ -78,6 +105,7 @@ struct SiteCredentialsView: View {
                 SiteCredentialEditView(domain: wrapped.domain, viewModel: viewModel)
             }
             .task {
+                await genios.refresh()
                 await viewModel.load()
                 if let preselectedDomain {
                     editingDomain = preselectedDomain
