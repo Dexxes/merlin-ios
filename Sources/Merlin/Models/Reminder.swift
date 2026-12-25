@@ -7,6 +7,8 @@ struct Reminder: Identifiable, Codable {
     var triggerAt: Date
     var status: Status
     let createdAt: Date
+    /// Änderung noch nicht beim Server. `nil` bei Erinnerungen aus Versionen ohne Abgleich.
+    var dirty: Bool?
 
     enum Status: String, Codable {
         case pending
@@ -21,5 +23,6 @@ struct Reminder: Identifiable, Codable {
         self.triggerAt    = triggerAt
         self.status       = .pending
         self.createdAt    = Date()
+        self.dirty        = true
     }
 }

@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(MerlinShared)
+import MerlinShared
+#endif
 
 struct ReminderSheet: View {
     @Environment(\.dismiss) private var dismiss
@@ -15,6 +18,15 @@ struct ReminderSheet: View {
         NavigationStack {
             Form {
                 Section {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(QuickReminder.choices(PreferencesStore.shared.reminderTimes), id: \.kind) { choice in
+                                Button(L(choice.kind.localizationKey)) { selectedDate = choice.date }
+                                    .buttonStyle(.bordered)
+                                    .tint(selectedDate == choice.date ? Color.accentColor : Color.secondary)
+                            }
+                        }
+                    }
                     DatePicker(
                         L("reminders.sheet.dateTimeLabel"),
                         selection: $selectedDate,
@@ -22,6 +34,12 @@ struct ReminderSheet: View {
                         displayedComponents: [.date, .hourAndMinute]
                     )
                     .datePickerStyle(.graphical)
+                } footer: {
+                    if PreferencesStore.shared.remindersSynced,
+                       selectedDate.timeIntervalSinceNow < ReminderNotification.syncHintInterval {
+                        Text(L("reminders.syncHint"))
+                            .foregroundStyle(.red)
+                    }
                 }
 
                 if let msg = errorMessage {

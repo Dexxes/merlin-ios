@@ -1,6 +1,7 @@
 import SwiftUI
 import Observation
 import UserNotifications
+import BackgroundTasks
 import MerlinShared
 
 // MARK: – Navigation router
@@ -49,9 +50,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 AppNavigator.shared.articleIdToOpen = articleId
             }
         }
-        let notificationId = response.notification.request.identifier
-        Task {
-            await ReminderService.shared.markFired(notificationId: notificationId)
+        if let articleId = response.notification.request.content.userInfo["articleId"] as? Int {
+            Task { await ReminderService.shared.markFired(articleId: articleId) }
         }
         completionHandler()
     }
@@ -114,6 +114,7 @@ private struct SplashView: View {
 @main
 struct MerlinApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    @Environment(\.scenePhase) private var scenePhase
     @State private var splashVisible = true
     @State private var showOfflinePrompt = false
 
@@ -159,6 +160,21 @@ struct MerlinApp: App {
                 }
             }
             .preferredColorScheme(preferredScheme)
+            // Erinnerungen anderer Geräte holen: beim Öffnen und, wann immer iOS
+            // es erlaubt, im Hintergrund.
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                switch phase {
+                case .active:
+                    Task {
+                        await ReminderService.shared.sync()
+                        await ReminderService.shared.requestPermissionIfNeeded()
+                    }
+                case .background:
+                    Self.scheduleReminderRefresh()
+                default:
+                    break
+                }
+            }
             .onOpenURL { url in
                 if let articleURL = ReadInMerlinLink.articleURL(from: url) {
                     AppNavigator.shared.urlToRead = articleURL
@@ -204,5 +220,18 @@ struct MerlinApp: App {
                 splashVisible = false
             }
         }
+        .backgroundTask(.appRefresh(Self.reminderRefreshID)) {
+            await Self.scheduleReminderRefresh()
+            await ReminderService.shared.sync()
+        }
+    }
+
+    /// Muss in `BGTaskSchedulerPermittedIdentifiers` (Info.plist) stehen.
+    private static let reminderRefreshID = "dev.merlin.reminders"
+
+    private static func scheduleReminderRefresh() {
+        let request = BGAppRefreshTaskRequest(identifier: reminderRefreshID)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
+        try? BGTaskScheduler.shared.submit(request)
     }
 }

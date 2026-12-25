@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(MerlinShared)
+import MerlinShared
+#endif
 import SwiftUI
 
 extension Notification.Name {
@@ -461,6 +464,18 @@ final class PreferencesStore: @unchecked Sendable {
         set { defaults.set(newValue, forKey: Key.cacheRetentionDays) }
     }
 
+    /// Uhrzeiten der Schnellauswahl für Erinnerungen.
+    var reminderTimes: ReminderTimes {
+        get { ReminderTimes(settings: defaults.dictionary(forKey: "merlin_reminder_times") as? [String: String] ?? [:]) }
+        set { defaults.set(newValue.serverDict, forKey: "merlin_reminder_times") }
+    }
+
+    /// Ob der Server Erinnerungen abgleicht; steuert den Hinweis bei kurzfristigen Erinnerungen.
+    var remindersSynced: Bool {
+        get { defaults.bool(forKey: "merlin_reminders_synced") }
+        set { defaults.set(newValue, forKey: "merlin_reminders_synced") }
+    }
+
     var accentProgressColorHex: String {
         get {
             defaults.string(forKey: Key.accentProgressColor) ?? "#FF3B30"
@@ -498,6 +513,7 @@ final class PreferencesStore: @unchecked Sendable {
         if let v = settings["saveProgress"]                                      { saveProgress          = v == "1" || v == "true" }
         if let v = settings["resumeOnOpen"]                                      { resumeOnOpen          = v == "1" || v == "true" }
         if let v = settings["accentColor"], !v.isEmpty                           { accentProgressColorHex = v }
+        if settings["reminderEveningTime"] != nil                                { reminderTimes = ReminderTimes(settings: settings) }
     }
 
     /// Serialisiert alle sync-fähigen Einstellungen für den Server-PUT.
@@ -512,6 +528,6 @@ final class PreferencesStore: @unchecked Sendable {
             "saveProgress": saveProgress ? "1" : "0",
             "resumeOnOpen": resumeOnOpen ? "1" : "0",
             "accentColor":  accentProgressColorHex,
-        ]
+        ].merging(reminderTimes.serverDict) { own, _ in own }
     }
 }

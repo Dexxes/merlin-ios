@@ -226,6 +226,9 @@ struct SettingsView: View {
                     Text(L("settings.preferences.footer"))
                 }
 
+                // MARK: - Erinnerungen
+                ReminderTimesSection(onChange: syncPreferences)
+
                 // MARK: - Löschfrist
                 if RetentionStore.shared.isSupported {
                     Section {

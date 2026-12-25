@@ -79,6 +79,9 @@ struct RemindersView: View {
     private func loadReminders() async {
         let all = await ReminderService.shared.all()
         await MainActor.run { reminders = all }
+        await ReminderService.shared.sync()
+        let synced = await ReminderService.shared.all()
+        await MainActor.run { reminders = synced }
     }
 
     private func deleteReminders(at offsets: IndexSet) {

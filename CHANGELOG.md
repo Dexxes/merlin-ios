@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Reminders right in the share sheet, with quick choices (this evening, tomorrow,
+  weekend, next week, own date and time). The reminder sheet in the reader offers
+  the same choices; their times are set in Settings.
+- Reminders and quick-choice times sync across all devices (on opening the app and
+  when iOS allows a background refresh; needs merlin-nextcloud 1.1.4 or the
+  matching standalone server). A hint warns when a reminder is less than 30
+  minutes away.
 - "Search on Genios" button in the reader for paywalled newspapers and magazines that
   public libraries offer through GENIOS. It appears once you tick a library you
   have a card for (under the subscription logins, or in the app tour) and opens

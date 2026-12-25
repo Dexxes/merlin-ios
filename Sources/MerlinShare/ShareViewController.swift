@@ -1,5 +1,6 @@
 import UIKit
 import UniformTypeIdentifiers
+import UserNotifications
 import MerlinShared
 
 class ShareViewController: UIViewController {
@@ -195,12 +196,162 @@ class ShareViewController: UIViewController {
             compressionRow,
             tagChipsScrollView,
             tagsField,
+            reminderRow,
         ])
         stack.axis = .vertical
         stack.spacing = 10
         stack.translatesAutoresizingMaskIntoConstraints = false
         return stack
     }()
+
+    // MARK: – Reminder (staging mode for links)
+
+    /// "Remind me: …" with a menu; hidden until the server is known to
+    /// support reminders.
+    private lazy var reminderButton: UIButton = {
+        var config = UIButton.Configuration.gray()
+        config.image = UIImage(systemName: "bell")
+        config.imagePadding = 8
+        let btn = UIButton(configuration: config)
+        btn.showsMenuAsPrimaryAction = true
+        btn.heightAnchor.constraint(equalToConstant: 40).isActive = true
+        return btn
+    }()
+    private lazy var reminderPicker: UIDatePicker = {
+        let picker = UIDatePicker()
+        picker.datePickerMode = .dateAndTime
+        picker.preferredDatePickerStyle = .compact
+        picker.contentHorizontalAlignment = .leading
+        picker.isHidden = true
+        picker.addTarget(self, action: #selector(reminderPickerChanged), for: .valueChanged)
+        return picker
+    }()
+    private let reminderHintLabel: UILabel = {
+        let l = UILabel()
+        l.text = L("reminders.syncHint")
+        l.font = .systemFont(ofSize: 12)
+        l.textColor = .systemRed
+        l.numberOfLines = 0
+        l.isHidden = true
+        return l
+    }()
+    private lazy var reminderRow: UIStackView = {
+        let row = UIStackView(arrangedSubviews: [reminderButton, reminderPicker, reminderHintLabel])
+        row.axis = .vertical
+        row.spacing = 6
+        row.isHidden = true
+        return row
+    }()
+    private var reminderTimes = ReminderTimes()
+    /// `nil` = off.
+    private var reminderDate: Date?
+    private var reminderKind: QuickReminder?
+
+    /// Older servers know no reminders: their settings lack the times.
+    @MainActor
+    private func loadReminderRow() async {
+        guard let url = URL(string: "\(storedURL)\(apiPrefix)/settings") else { return }
+        guard let (data, _) = try? await URLSession.shared.data(for: authorizedRequest(url)),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return }
+        let strings = json.compactMapValues { $0 as? String }
+        guard strings["reminderEveningTime"] != nil, !pendingURL.isEmpty else { return }
+        reminderTimes = ReminderTimes(settings: strings)
+        updateReminderRow()
+        reminderRow.isHidden = false
+        resizeStagingSheet()
+    }
+
+    private func updateReminderRow() {
+        let value: String
+        if let kind = reminderKind {
+            value = L(kind.localizationKey)
+        } else {
+            value = reminderDate == nil ? L("reminders.quick.off") : L("reminders.quick.custom")
+        }
+        reminderButton.configuration?.title = "\(L("reminders.quick.label")): \(value)"
+
+        var actions = [UIAction(title: L("reminders.quick.off")) { [weak self] _ in
+            self?.selectReminder(nil, date: nil)
+        }]
+        for choice in QuickReminder.choices(reminderTimes) {
+            let time = choice.date.formatted(.dateTime.weekday(.abbreviated).hour().minute())
+            actions.append(UIAction(title: L(choice.kind.localizationKey), subtitle: time) { [weak self] _ in
+                self?.selectReminder(choice.kind, date: choice.date)
+            })
+        }
+        actions.append(UIAction(title: L("reminders.quick.custom")) { [weak self] _ in
+            guard let self else { return }
+            self.selectReminder(nil, date: self.reminderDate ?? Date().addingTimeInterval(86_400))
+        })
+        reminderButton.menu = UIMenu(children: actions)
+
+        reminderPicker.isHidden = reminderDate == nil
+        if let date = reminderDate {
+            reminderPicker.minimumDate = Date()
+            reminderPicker.date = date
+        }
+        reminderHintLabel.isHidden = reminderDate.map {
+            $0.timeIntervalSinceNow >= ReminderNotification.syncHintInterval
+        } ?? true
+    }
+
+    private func selectReminder(_ kind: QuickReminder?, date: Date?) {
+        reminderKind = kind
+        reminderDate = date
+        updateReminderRow()
+        resizeStagingSheet()
+    }
+
+    @objc private func reminderPickerChanged() {
+        selectReminder(nil, date: reminderPicker.date)
+    }
+
+    private func resizeStagingSheet() {
+        guard !stagingStack.isHidden else { return }
+        containerHeightConstraint?.constant = stagingHeight
+        UIView.animate(withDuration: 0.2) { self.view.layoutIfNeeded() }
+    }
+
+    private func authorizedRequest(_ url: URL, method: String = "GET") -> URLRequest {
+        let token = Data("\(storedUsername):\(storedPassword)".utf8).base64EncodedString()
+        var request = URLRequest(url: url, timeoutInterval: 10)
+        request.httpMethod = method
+        request.setValue("Basic \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        return request
+    }
+
+    /// Stores the reminder for the saved article on the server and schedules
+    /// the notification here, so it rings even if the app is not opened.
+    /// Returns an error message; the article stays saved either way.
+    @MainActor
+    private func createReminder(savedArticle data: Data, fallbackTitle: String, date: Date) async -> String? {
+        struct Saved: Decodable { let id: Int; let title: String? }
+        guard let article = try? JSONDecoder().decode(Saved.self, from: data),
+              let url = URL(string: "\(storedURL)\(apiPrefix)/articles/\(article.id)/reminder")
+        else { return L("reminders.share.failed") }
+
+        var request = authorizedRequest(url, method: "PUT")
+        request.httpBody = try? JSONSerialization.data(
+            withJSONObject: ["remindAt": Int(date.timeIntervalSince1970)])
+        guard let (_, response) = try? await URLSession.shared.data(for: request),
+              let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode)
+        else { return L("reminders.share.failed") }
+
+        let center = UNUserNotificationCenter.current()
+        if await center.notificationSettings().authorizationStatus == .notDetermined {
+            _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+        }
+        if await center.notificationSettings().authorizationStatus == .denied {
+            return L("reminders.error.permissionDenied")
+        }
+        let title = article.title.flatMap { $0.isEmpty ? nil : $0 } ?? fallbackTitle
+        // A failure here is not fatal: the app schedules it on its next sync.
+        try? await center.add(ReminderNotification.request(
+            articleId: article.id, title: title, body: L("reminders.notification.body"), date: date))
+        return nil
+    }
 
     // Available tags fetched from server; selected ones tracked separately
     private struct ShareTag { let id: Int; let name: String; let parentId: Int? }
@@ -691,8 +842,13 @@ class ShareViewController: UIViewController {
         setFooter(confirmSaveButton)
         containerHeightConstraint?.constant = stagingHeight
 
+        reminderRow.isHidden = true
+        reminderKind = nil
+        reminderDate = nil
+
         // Load existing tags in the background and populate the chips row
         Task { await loadTagChips() }
+        Task { await loadReminderRow() }
     }
 
     /// Staging for shared files: name or count plus total size, then the same tag tree.
@@ -702,6 +858,8 @@ class ShareViewController: UIViewController {
         subtitleLabel.text = L("share.files.subtitle")
         let hasPhotos = files.contains(where: ImageCompressor.isCompressible)
         compressionRow.isHidden = !hasPhotos
+        reminderRow.isHidden = true
+        reminderDate = nil
         if hasPhotos {
             startCompression(files)
             // Nach der Komprimierung, nicht parallel: beides dekodiert große
@@ -984,6 +1142,7 @@ class ShareViewController: UIViewController {
         let url      = pendingURL
         let hasFiles = !pendingFiles.isEmpty
         let existing = selectedTagIds  // chip selections
+        let remindAt = reminderDate
         if hasFiles {
             // The other levels are no longer needed. Cancelling them lets the
             // text recognition (which waits for all compressions, see
@@ -1004,7 +1163,7 @@ class ShareViewController: UIViewController {
             if hasFiles {
                 await saveFiles(await filesForUpload(), tagIds: allIds)
             } else {
-                await saveURL(url, tagIds: allIds)
+                await saveURL(url, tagIds: allIds, remindAt: remindAt)
             }
         }
     }
@@ -1016,6 +1175,16 @@ class ShareViewController: UIViewController {
     private var stagingHeight: CGFloat {
         340 - Self.footerReservedHeight + tagListHeightConstraint.constant - Self.tagRowHeight
             + (compressionRow.isHidden ? 0 : CompressionTile.height + stagingStack.spacing)
+            + (reminderRow.isHidden ? 0 : reminderRowHeight + stagingStack.spacing)
+    }
+
+    private var reminderRowHeight: CGFloat {
+        let width = max(0, containerView.bounds.width - 40)
+        return reminderRow.systemLayoutSizeFitting(
+            CGSize(width: width, height: 0),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        ).height
     }
 
     /// Tags in tree order (parents before children, siblings by name) with
@@ -1197,7 +1366,7 @@ class ShareViewController: UIViewController {
 
     // MARK: – API call
 
-    private func saveURL(_ urlString: String, tagIds: [Int] = []) async {
+    private func saveURL(_ urlString: String, tagIds: [Int] = [], remindAt: Date? = nil) async {
         // Build URL; append tagIds as query params (tagIds[]=1&tagIds[]=2) so they
         // are always readable via getParam() regardless of Nextcloud version.
         guard var components = URLComponents(string: "\(storedURL)\(apiPrefix)/articles") else {
@@ -1227,7 +1396,12 @@ class ShareViewController: UIViewController {
             }
             switch http.statusCode {
             case 200...299:
-                showSuccess(L("share.result.successTitle"))
+                if let remindAt,
+                   let problem = await createReminder(savedArticle: data, fallbackTitle: urlString, date: remindAt) {
+                    showError(problem)
+                } else {
+                    showSuccess(L("share.result.successTitle"))
+                }
             case 401:
                 showError(L("share.result.errorAuthFailed"))
             case 404:
