@@ -374,6 +374,9 @@
 "readInMerlin.menuTitle" = "Jetzt in Merlin lesen";
 "readInMerlin.tapToClose" = "Tippe, um zu schließen.";
 "reminders.error.permissionDenied" = "Bitte erlaube Benachrichtigungen in den Einstellungen, um Erinnerungen zu setzen.";
+"reminders.error.notSynced" = "Nur auf diesem Gerät gespeichert, beim Server nicht angekommen:";
+"reminders.error.syncFailed" = "Abgleich mit dem Server fehlgeschlagen:";
+"reminders.error.unsupported" = "Der Server kennt keine Erinnerungen (404).";
 "reminders.list.emptyMessage" = "Tippe im Artikelmenü auf \"Erinnern\", um eine Erinnerung zu setzen.";
 "reminders.list.emptyTitle" = "Keine Erinnerungen";
 "reminders.list.title" = "Erinnerungen";

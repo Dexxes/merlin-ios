@@ -4,6 +4,7 @@ struct RemindersView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppNavigator.self) private var navigator
     @State private var reminders: [Reminder] = []
+    @State private var syncError: String?
 
     var body: some View {
         NavigationStack {
@@ -26,6 +27,15 @@ struct RemindersView: View {
                         }
                         .onDelete(perform: deleteReminders)
                     }
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                if let syncError {
+                    Label("\(L("reminders.error.syncFailed")) \(syncError)",
+                          systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                        .padding()
                 }
             }
             .navigationTitle(L("reminders.list.title"))
@@ -81,7 +91,11 @@ struct RemindersView: View {
         await MainActor.run { reminders = all }
         await ReminderService.shared.sync()
         let synced = await ReminderService.shared.all()
-        await MainActor.run { reminders = synced }
+        let error = await ReminderService.shared.lastSyncError
+        await MainActor.run {
+            reminders = synced
+            syncError = error
+        }
     }
 
     private func deleteReminders(at offsets: IndexSet) {

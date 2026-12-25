@@ -35,6 +35,9 @@ actor ReminderService {
     private var isLoaded = false
     private var syncTask: Task<Void, Never>?
 
+    /// Why the last sync did not reach the server, nil after a successful one.
+    private(set) var lastSyncError: String?
+
     // MARK: – Disk location
 
     private var storeURL: URL {
@@ -154,8 +157,10 @@ actor ReminderService {
             _ = try await MerlinAPI.shared.getReminders()
         } catch MerlinAPIError.notFound {
             PreferencesStore.shared.remindersSynced = false
+            lastSyncError = L("reminders.error.unsupported")
             return
         } catch {
+            lastSyncError = error.localizedDescription
             return
         }
         PreferencesStore.shared.remindersSynced = true
@@ -163,12 +168,17 @@ actor ReminderService {
             try await pushChanges()
             apply(try await MerlinAPI.shared.getReminders())
             PreferencesStore.shared.reminderTimes = ReminderTimes(settings: try await MerlinAPI.shared.getSettings())
+            lastSyncError = nil
         } catch {
             // Next run.
+            lastSyncError = error.localizedDescription
         }
     }
 
+    /// One rejected reminder must not hold back the others: the first error is
+    /// thrown after all of them were tried.
     private func pushChanges() async throws {
+        var failure: Error?
         for sent in reminders.values.filter({ $0.dirty == true }) {
             do {
                 if sent.status == .cancelled {
@@ -182,6 +192,9 @@ actor ReminderService {
                 // The article is gone.
                 cancelNotification(articleId: sent.articleId)
                 reminders[sent.id]?.status = .cancelled
+            } catch {
+                failure = failure ?? error
+                continue
             }
             // Changed again while sending: keep it dirty.
             if let current = reminders[sent.id], current.triggerAt == sent.triggerAt,
@@ -190,6 +203,7 @@ actor ReminderService {
             }
             saveToDisk()
         }
+        if let failure { throw failure }
     }
 
     private func apply(_ remote: [ServerReminder]) {

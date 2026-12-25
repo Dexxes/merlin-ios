@@ -88,11 +88,14 @@ struct ReminderSheet: View {
             do {
                 try await ReminderService.shared.schedule(for: article, at: selectedDate)
                 let updated = await ReminderService.shared.reminder(for: article.id)
+                let syncError = await ReminderService.shared.lastSyncError
                 await MainActor.run {
                     currentReminder = updated
                     isSaving = false
+                    errorMessage = syncError.map { "\(L("reminders.error.notSynced")) \($0)" }
                 }
-                dismiss()
+                // Stays open if the server did not get it, so the reason is visible.
+                if syncError == nil { dismiss() }
             } catch {
                 await MainActor.run {
                     errorMessage = error.localizedDescription
