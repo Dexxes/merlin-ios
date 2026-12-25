@@ -812,11 +812,37 @@ private let merlinYoutubeTapJS: String = #"""
 private let merlinInlineMediaJS: String = #"""
 (function(){
   var PLAYABLE='merlin-inline-media--playable';
-  // Aufmacher-Video: Position merken. Beim ersten Start fragt die Seite die
-  // gemerkte Stelle an (Antwort: merlinResumeMedia), erst danach wird gemeldet.
-  function trackPosition(media){
+  // Position merken, je Player (media = URL, '' beim Aufmacher). Beim ersten
+  // Start fragt die Seite die gemerkte Stelle an (Antwort: merlinResumeMedia),
+  // erst danach wird gemeldet.
+  var resumers={};
+  // „Weiter bei …“ auf dem Player, solange noch nichts abgespielt wurde.
+  var badges={};
+  function showResume(key,label){
+    var b=badges[key];
+    if(!b||b.media.dataset.merlinPlayed)return;
+    if(!label){if(b.el){b.el.remove();b.el=null;}return;}
+    if(!b.el){
+      b.el=document.createElement('button');
+      b.el.type='button';
+      b.el.className='merlin-inline-resume';
+      b.el.addEventListener('click',function(){b.media.play();});
+      b.player.appendChild(b.el);
+    }
+    b.el.textContent=label;
+  }
+  function watchResume(key,media,player){
+    badges[key]={media:media,player:player,el:null};
+    media.addEventListener('play',function(){
+      media.dataset.merlinPlayed='1';
+      if(badges[key].el){badges[key].el.remove();badges[key].el=null;}
+    });
+  }
+  window.merlinShowResume=function(labels){for(var k in badges)showResume(k,labels[k]||'');};
+  window.merlinResumeMedia=function(seconds,key){if(resumers[key||''])resumers[key||''](seconds);};
+  function trackPosition(media,key){
     var asked=false,resumed=false,last=0;
-    function post(data){window.webkit.messageHandlers.mediaPosition.postMessage(data);}
+    function post(data){data.media=key;window.webkit.messageHandlers.mediaPosition.postMessage(data);}
     function report(flush){
       if(!resumed||media.readyState<1)return;
       if(!flush&&Math.abs(media.currentTime-last)<5)return;
@@ -826,7 +852,7 @@ private let merlinInlineMediaJS: String = #"""
     media.addEventListener('play',function(){
       if(!asked){asked=true;post({start:true});}
     });
-    window.merlinResumeMedia=function(seconds){
+    resumers[key]=function(seconds){
       function seek(){if(seconds>1)media.currentTime=seconds;last=seconds;resumed=true;}
       if(media.readyState>=1)seek();else media.addEventListener('loadedmetadata',seek,{once:true});
     };
@@ -852,19 +878,44 @@ private let merlinInlineMediaJS: String = #"""
     var poster=figure.querySelector('img');
     if(kind==='video'&&poster&&(poster.currentSrc||poster.src))media.poster=poster.currentSrc||poster.src;
     media.src=src;
-    if(source.hasAttribute('data-media-hero'))trackPosition(media);
+    var key=source.hasAttribute('data-media-hero')?'':src;
+    trackPosition(media,key);
 
     var player=document.createElement('merlin-inline-player');
     player.className='merlin-inline-player--'+kind;
     player.appendChild(media);
+    // Audio mit Cover: wie im Web liegt der Player auf dem Bild, mit großem
+    // Play-Knopf und der Steuerung am unteren Rand. Die Steuerung des Systems
+    // bleibt die bedienbare, der Knopf ist deshalb für Vorlesehilfen versteckt.
+    if(kind==='audio'&&poster&&(poster.currentSrc||poster.src)){
+      media.preload='metadata';
+      // Die Steuerleiste kommt erst mit dem ersten Start, davor nur Cover und Play-Knopf.
+      media.controls=false;
+      media.addEventListener('play',function(e){e.target.controls=true;});
+      player.classList.add('merlin-inline-player--cover');
+      player.style.backgroundImage='url("'+(poster.currentSrc||poster.src).replace(/["\\]/g,encodeURIComponent)+'")';
+      var play=document.createElement('button');
+      play.type='button';
+      play.className='merlin-inline-play';
+      play.tabIndex=-1;
+      play.setAttribute('aria-hidden','true');
+      play.addEventListener('click',function(){media.play();});
+      media.addEventListener('play',function(){player.classList.add('merlin-inline-player--playing');});
+      media.addEventListener('pause',function(){player.classList.remove('merlin-inline-player--playing');});
+      player.appendChild(play);
+    }
     figure.insertBefore(player,figure.firstChild);
     figure.classList.add(PLAYABLE);
+    watchResume(key,media,player);
 
     media.addEventListener('error',function(){
       if(player.parentNode)player.parentNode.removeChild(player);
       figure.classList.remove(PLAYABLE);
     },{once:true});
   });
+  // Die App antwortet mit merlinShowResume(), ggf. ein zweites Mal mit dem Stand vom Server.
+  var keys=Object.keys(badges);
+  if(keys.length)window.webkit.messageHandlers.mediaPosition.postMessage({peek:keys});
 })();
 """#
 
@@ -1715,6 +1766,33 @@ weak var webView:   WKWebView?
             webView.evaluateJavaScript(script, completionHandler: nil)
         }
 
+        /// „Weiter bei …“ für die Player im Text: erst mit dem lokalen Stand, dann noch
+        /// einmal, falls der Server einen neueren hat.
+        private func showResumeLabels(_ keys: [String], in webView: WKWebView?) {
+            let articleId = self.articleId
+            func apply() {
+                var labels: [String: String] = [:]
+                for key in keys {
+                    let position = key.isEmpty
+                        ? MediaPositionStore.position(for: articleId)
+                        : MediaPositionStore.position(for: articleId, media: key)
+                    if position > 1 {
+                        labels[key] = String(format: L("audioPlayer.resumeAt"), AudioTime.format(position))
+                    }
+                }
+                guard let data = try? JSONEncoder().encode(labels),
+                      let json = String(data: data, encoding: .utf8) else { return }
+                webView?.evaluateJavaScript(
+                    "window.merlinShowResume && window.merlinShowResume(\(json))", completionHandler: nil)
+            }
+            apply()
+            Task { @MainActor in
+                guard let article = try? await MerlinAPI.shared.getArticle(articleId) else { return }
+                MediaPositionStore.merge(article)
+                apply()
+            }
+        }
+
         // MARK: WKScriptMessageHandler – highlight + toggleUI messages from JS
 
         func userContentController(_ userContentController: WKUserContentController,
@@ -1724,16 +1802,30 @@ weak var webView:   WKWebView?
                 return
             }
 
-            // Aufmacher-Video im Text (merlinInlineMediaJS): Position merken/fortsetzen.
+            // Player im Text (merlinInlineMediaJS): Position merken/fortsetzen.
+            // `media` ist leer beim Aufmacher, sonst die URL des Players.
             if message.name == "mediaPosition", let body = message.body as? [String: Any] {
+                if let keys = body["peek"] as? [String] {
+                    showResumeLabels(keys, in: message.webView)
+                    return
+                }
+                let media = body["media"] as? String ?? ""
                 if body["start"] != nil {
-                    let position = MediaPositionStore.position(for: articleId)
+                    let position = media.isEmpty
+                        ? MediaPositionStore.position(for: articleId)
+                        : MediaPositionStore.position(for: articleId, media: media)
+                    let key = (try? JSONEncoder().encode(media)).flatMap { String(data: $0, encoding: .utf8) } ?? "\"\""
                     message.webView?.evaluateJavaScript(
-                        "window.merlinResumeMedia && window.merlinResumeMedia(\(position))",
+                        "window.merlinResumeMedia && window.merlinResumeMedia(\(position), \(key))",
                         completionHandler: nil)
                 } else if let position = body["position"] as? Double {
-                    MediaPositionStore.save(position, duration: body["duration"] as? Double ?? 0,
-                                            for: articleId, flush: body["flush"] as? Bool ?? false)
+                    let duration = body["duration"] as? Double ?? 0
+                    let flush = body["flush"] as? Bool ?? false
+                    if media.isEmpty {
+                        MediaPositionStore.save(position, duration: duration, for: articleId, flush: flush)
+                    } else {
+                        MediaPositionStore.save(position, duration: duration, for: articleId, media: media, flush: flush)
+                    }
                 }
                 return
             }
@@ -5455,6 +5547,29 @@ struct ArticleReaderView: View {
             figure.merlin-inline-media.merlin-inline-media--playable > .merlin-inline-media-source {
               display: none;
             }
+            merlin-inline-player.merlin-inline-player--cover {
+              position: relative; width: 100%; max-width: 420px; aspect-ratio: 1 / 1; margin-left: auto; margin-right: auto;
+              background-position: center; background-size: cover; border-radius: 8px; overflow: hidden;
+            }
+            merlin-inline-player.merlin-inline-player--cover audio {
+              position: absolute; left: 8px; bottom: 8px; width: calc(100% - 16px);
+            }
+            merlin-inline-player .merlin-inline-play {
+              position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+              width: 72px; height: 72px; margin: 0; padding: 0; border: 0; border-radius: 50%;
+              -webkit-appearance: none; appearance: none;
+              background: rgba(0,0,0,0.55) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M8 5v14l11-7z'/%3E%3C/svg%3E") center / 40px 40px no-repeat;
+              -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+            }
+            merlin-inline-player.merlin-inline-player--playing .merlin-inline-play { display: none; }
+            merlin-inline-player { position: relative; }
+            merlin-inline-player .merlin-inline-resume {
+              position: absolute; top: 8px; left: 50%; transform: translateX(-50%); margin: 0; padding: 4px 12px;
+              border: 0; border-radius: 999px; -webkit-appearance: none; appearance: none;
+              color: #fff; background: rgba(0,0,0,0.55); font-family: -apple-system, sans-serif; font-size: 14px; font-weight: 600;
+              font-variant-numeric: tabular-nums; white-space: nowrap;
+            }
+            merlin-inline-player.merlin-inline-player--cover .merlin-inline-resume { top: calc(50% + 46px); }
             figure.merlin-inline-media > .merlin-inline-media-source {
               margin: 4px 0 1em; font-size: 0.85em;
             }
