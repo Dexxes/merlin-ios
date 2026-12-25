@@ -889,6 +889,9 @@ private let merlinInlineMediaJS: String = #"""
     // bleibt die bedienbare, der Knopf ist deshalb für Vorlesehilfen versteckt.
     if(kind==='audio'&&poster&&(poster.currentSrc||poster.src)){
       media.preload='metadata';
+      // Die Steuerleiste kommt erst mit dem ersten Start, davor nur Cover und Play-Knopf.
+      media.controls=false;
+      media.addEventListener('play',function(e){e.target.controls=true;});
       player.classList.add('merlin-inline-player--cover');
       player.style.backgroundImage='url("'+(poster.currentSrc||poster.src).replace(/["\\]/g,encodeURIComponent)+'")';
       var play=document.createElement('button');
