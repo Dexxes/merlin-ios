@@ -30,8 +30,8 @@ enum MediaPositionStore {
     // MARK: – Player mitten im Artikeltext
 
     /// Artikel, deren Server Stände je Player speichert.
-    private static var inlineSyncArticles: Set<Int> = []
-    private static var inlinePushedAt: [String: Int] = [:]
+    nonisolated(unsafe) private static var inlineSyncArticles: Set<Int> = []
+    nonisolated(unsafe) private static var inlinePushedAt: [String: Int] = [:]
     private static let lock = NSLock()
 
     private static func mergeInline(_ article: Article) {
