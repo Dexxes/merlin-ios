@@ -860,8 +860,24 @@ private let merlinInlineMediaJS: String = #"""
     var player=document.createElement('merlin-inline-player');
     player.className='merlin-inline-player--'+kind;
     player.appendChild(media);
-    // Audio: das Cover bleibt stehen, die Steuerung folgt darunter.
-    figure.insertBefore(player,kind==='audio'&&poster&&poster.parentNode===figure?poster.nextSibling:figure.firstChild);
+    // Audio mit Cover: wie im Web liegt der Player auf dem Bild, mit großem
+    // Play-Knopf und der Steuerung am unteren Rand. Die Steuerung des Systems
+    // bleibt die bedienbare, der Knopf ist deshalb für Vorlesehilfen versteckt.
+    if(kind==='audio'&&poster&&(poster.currentSrc||poster.src)){
+      media.preload='metadata';
+      player.classList.add('merlin-inline-player--cover');
+      player.style.backgroundImage='url("'+(poster.currentSrc||poster.src).replace(/["\\]/g,encodeURIComponent)+'")';
+      var play=document.createElement('button');
+      play.type='button';
+      play.className='merlin-inline-play';
+      play.tabIndex=-1;
+      play.setAttribute('aria-hidden','true');
+      play.addEventListener('click',function(){media.play();});
+      media.addEventListener('play',function(){player.classList.add('merlin-inline-player--playing');});
+      media.addEventListener('pause',function(){player.classList.remove('merlin-inline-player--playing');});
+      player.appendChild(play);
+    }
+    figure.insertBefore(player,figure.firstChild);
     figure.classList.add(PLAYABLE);
 
     media.addEventListener('error',function(){
@@ -5469,9 +5485,21 @@ struct ArticleReaderView: View {
             figure.merlin-inline-media.merlin-inline-media--playable > .merlin-inline-media-source {
               display: none;
             }
-            figure.merlin-inline-media--audio.merlin-inline-media--playable > img {
-              display: block; max-width: min(100%, 360px); margin-left: auto; margin-right: auto;
+            merlin-inline-player.merlin-inline-player--cover {
+              position: relative; width: 100%; max-width: 420px; aspect-ratio: 1 / 1; margin-left: auto; margin-right: auto;
+              background-position: center; background-size: cover; border-radius: 8px; overflow: hidden;
             }
+            merlin-inline-player.merlin-inline-player--cover audio {
+              position: absolute; left: 8px; bottom: 8px; width: calc(100% - 16px);
+            }
+            merlin-inline-player .merlin-inline-play {
+              position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+              width: 72px; height: 72px; margin: 0; padding: 0; border: 0; border-radius: 50%;
+              -webkit-appearance: none; appearance: none;
+              background: rgba(0,0,0,0.55) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M8 5v14l11-7z'/%3E%3C/svg%3E") center / 40px 40px no-repeat;
+              -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+            }
+            merlin-inline-player.merlin-inline-player--playing .merlin-inline-play { display: none; }
             figure.merlin-inline-media > .merlin-inline-media-source {
               margin: 4px 0 1em; font-size: 0.85em;
             }
