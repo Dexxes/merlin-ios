@@ -57,6 +57,15 @@ enum MerlinAPIError: LocalizedError {
     }
 }
 
+// MARK: – Reminders response
+
+struct ServerReminder: Decodable {
+    let articleId: Int
+    let title: String?
+    let url: String?
+    let remindAt: Int
+}
+
 // MARK: – Counts response
 
 // Pages/Videos/Audio sind die obersten Kategorien, Unread/Favorites/Archived
@@ -701,6 +710,25 @@ actor MerlinAPI {
     func getMedia(articleId: Int) async throws -> MediaResponse {
         let req = try makeRequest("/articles/\(articleId)/media")
         return try await perform(req)
+    }
+
+    // MARK: – Reminders
+
+    /// Zeitpunkte in Unix-Sekunden. Ein älterer Server ohne die Routen antwortet `.notFound`.
+    func getReminders() async throws -> [ServerReminder] {
+        struct Response: Decodable { let reminders: [ServerReminder] }
+        let res: Response = try await perform(try makeRequest("/reminders"))
+        return res.reminders
+    }
+
+    func setReminder(articleId: Int, remindAt: Int) async throws {
+        var req = try makeRequest("/articles/\(articleId)/reminder", method: "PUT")
+        req.httpBody = try JSONSerialization.data(withJSONObject: ["remindAt": remindAt])
+        _ = try await performRaw(req)
+    }
+
+    func deleteReminder(articleId: Int) async throws {
+        _ = try await performRaw(try makeRequest("/articles/\(articleId)/reminder", method: "DELETE"))
     }
 
     // MARK: – Settings

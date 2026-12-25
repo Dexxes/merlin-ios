@@ -78,6 +78,12 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
+		<!-- Erinnerungen anderer Geräte im Hintergrund abholen. -->
+		<string>fetch</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>dev.merlin.reminders</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict/>

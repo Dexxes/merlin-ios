@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(MerlinShared)
+import MerlinShared
+#endif
 
 struct ReminderSheet: View {
     @Environment(\.dismiss) private var dismiss
@@ -15,6 +18,7 @@ struct ReminderSheet: View {
         NavigationStack {
             Form {
                 Section {
+                    QuickReminderChips(selectedDate: $selectedDate)
                     DatePicker(
                         L("reminders.sheet.dateTimeLabel"),
                         selection: $selectedDate,
@@ -22,6 +26,12 @@ struct ReminderSheet: View {
                         displayedComponents: [.date, .hourAndMinute]
                     )
                     .datePickerStyle(.graphical)
+                } footer: {
+                    if PreferencesStore.shared.remindersSynced,
+                       selectedDate.timeIntervalSinceNow < ReminderNotification.syncHintInterval {
+                        Text(L("reminders.syncHint"))
+                            .foregroundStyle(.red)
+                    }
                 }
 
                 if let msg = errorMessage {
@@ -78,11 +88,14 @@ struct ReminderSheet: View {
             do {
                 try await ReminderService.shared.schedule(for: article, at: selectedDate)
                 let updated = await ReminderService.shared.reminder(for: article.id)
+                let syncError = await ReminderService.shared.lastSyncError
                 await MainActor.run {
                     currentReminder = updated
                     isSaving = false
+                    errorMessage = syncError.map { "\(L("reminders.error.notSynced")) \($0)" }
                 }
-                dismiss()
+                // Stays open if the server did not get it, so the reason is visible.
+                if syncError == nil { dismiss() }
             } catch {
                 await MainActor.run {
                     errorMessage = error.localizedDescription
@@ -97,6 +110,32 @@ struct ReminderSheet: View {
         Task { await ReminderService.shared.cancel(for: article.id) }
         currentReminder = nil
         dismiss()
+    }
+}
+
+// MARK: – Quick choices
+
+/// A view of its own: inline, the type checker gives up on the form.
+private struct QuickReminderChips: View {
+    @Binding var selectedDate: Date
+
+    private let choices = QuickReminder.choices(PreferencesStore.shared.reminderTimes)
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(choices.indices, id: \.self) { index in
+                    chip(choices[index].kind, date: choices[index].date)
+                }
+            }
+        }
+    }
+
+    private func chip(_ kind: QuickReminder, date: Date) -> some View {
+        let tint: Color = selectedDate == date ? .accentColor : .secondary
+        return Button(L(String.LocalizationValue(kind.localizationKey))) { selectedDate = date }
+            .buttonStyle(.bordered)
+            .tint(tint)
     }
 }
 

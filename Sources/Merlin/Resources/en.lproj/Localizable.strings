@@ -374,6 +374,9 @@
 "readInMerlin.menuTitle" = "Read in Merlin";
 "readInMerlin.tapToClose" = "Tap to close.";
 "reminders.error.permissionDenied" = "Please allow notifications in Settings to set reminders.";
+"reminders.error.notSynced" = "Saved on this device only, the server did not get it:";
+"reminders.error.syncFailed" = "Sync with the server failed:";
+"reminders.error.unsupported" = "The server does not know reminders (404).";
 "reminders.list.emptyMessage" = "Tap \"Set Reminder\" in the article menu to create one.";
 "reminders.list.emptyTitle" = "No Reminders";
 "reminders.list.title" = "Reminders";
@@ -382,6 +385,17 @@
 "reminders.sheet.removeButton" = "Remove Reminder";
 "reminders.sheet.titleEdit" = "Edit Reminder";
 "reminders.sheet.titleSet" = "Set Reminder";
+"reminders.quick.custom" = "Pick date & time";
+"reminders.quick.label" = "Remind me";
+"reminders.quick.nextWeek" = "Next week";
+"reminders.quick.off" = "Off";
+"reminders.quick.tomorrow" = "Tomorrow";
+"reminders.quick.tonight" = "This evening";
+"reminders.quick.weekend" = "Weekend";
+"reminders.settings.footer" = "Times of the quick choices. They apply on all your devices.";
+"reminders.settings.title" = "Reminders";
+"reminders.share.failed" = "The article is saved, but the reminder could not be set.";
+"reminders.syncHint" = "That is less than 30 minutes from now. Your other devices may not sync in time and then will not remind you.";
 "report.articleLabel" = "Article";
 "report.commentLabel" = "Comment (optional)";
 "report.commentPlaceholder" = "What's wrong?";

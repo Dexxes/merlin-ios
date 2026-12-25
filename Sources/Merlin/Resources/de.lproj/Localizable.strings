@@ -374,6 +374,9 @@
 "readInMerlin.menuTitle" = "Jetzt in Merlin lesen";
 "readInMerlin.tapToClose" = "Tippe, um zu schließen.";
 "reminders.error.permissionDenied" = "Bitte erlaube Benachrichtigungen in den Einstellungen, um Erinnerungen zu setzen.";
+"reminders.error.notSynced" = "Nur auf diesem Gerät gespeichert, beim Server nicht angekommen:";
+"reminders.error.syncFailed" = "Abgleich mit dem Server fehlgeschlagen:";
+"reminders.error.unsupported" = "Der Server kennt keine Erinnerungen (404).";
 "reminders.list.emptyMessage" = "Tippe im Artikelmenü auf \"Erinnern\", um eine Erinnerung zu setzen.";
 "reminders.list.emptyTitle" = "Keine Erinnerungen";
 "reminders.list.title" = "Erinnerungen";
@@ -382,6 +385,17 @@
 "reminders.sheet.removeButton" = "Erinnerung entfernen";
 "reminders.sheet.titleEdit" = "Erinnerung ändern";
 "reminders.sheet.titleSet" = "Erinnerung setzen";
+"reminders.quick.custom" = "Eigener Zeitpunkt";
+"reminders.quick.label" = "Erinnern";
+"reminders.quick.nextWeek" = "Nächste Woche";
+"reminders.quick.off" = "Aus";
+"reminders.quick.tomorrow" = "Morgen";
+"reminders.quick.tonight" = "Heute Abend";
+"reminders.quick.weekend" = "Wochenende";
+"reminders.settings.footer" = "Uhrzeiten der Schnellauswahl. Sie gelten auf allen Geräten.";
+"reminders.settings.title" = "Erinnerungen";
+"reminders.share.failed" = "Der Artikel ist gespeichert, aber die Erinnerung konnte nicht gesetzt werden.";
+"reminders.syncHint" = "Bis dahin sind es weniger als 30 Minuten. Andere Geräte gleichen vielleicht nicht rechtzeitig ab und erinnern dann nicht.";
 "report.articleLabel" = "Artikel";
 "report.commentLabel" = "Kommentar (optional)";
 "report.commentPlaceholder" = "Was stimmt nicht?";

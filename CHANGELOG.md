@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Reminders right in the share sheet, with quick choices (this evening, tomorrow,
+  weekend, next week, own date and time). The reminder sheet in the reader offers
+  the same choices; their times are set in Settings.
+- Reminders and quick-choice times sync across all devices (on opening the app and
+  when iOS allows a background refresh; needs merlin-nextcloud 1.1.4 or the
+  matching standalone server). A hint warns when a reminder is less than 30
+  minutes away.
 - Audio players in the middle of an article (e.g. ARD Sounds episodes on ard.de)
   show the episode cover, and every player remembers its own playback position,
   synced across devices. Needs merlin-nextcloud 1.1.2.
