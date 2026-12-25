@@ -39,8 +39,10 @@ private struct TourStep {
     let phase: TourPhase
     /// Anchor key for spotlight cutout. "plusButton" uses computed geometry.
     let anchorKey: String?
-    /// Zeigt in der Karte die Auswahl der Akzentfarbe (letzter Schritt).
+    /// Zeigt in der Karte die Auswahl der Akzentfarbe.
     var showsAccentPicker: Bool = false
+    /// Frage nach dem Bibliotheksausweis (entfällt ohne Liste vom Server).
+    var showsGeniosChooser: Bool = false
     /// Nur in der Listenansicht zeigen (Wischgesten gibt es nur dort).
     var isListViewOnly: Bool = false
     /// Karte oben statt unten zeigen, wenn das Hervorgehobene unten liegt.
@@ -57,7 +59,7 @@ private struct TourStep {
 /// Den Löschfrist-Schritt gibt es nicht mit dem merlin-standalone-server: der
 /// kennt keine Löschfrist, der Schritt verspräche eine Einstellung, die fehlt.
 private func makeTourSteps(retentionBody: String, isCardView: Bool,
-                           showRetention: Bool) -> [TourStep] { [
+                           showRetention: Bool, showGenios: Bool) -> [TourStep] { [
     TourStep(systemImage: "hand.wave",
              title: L("onboarding.step1.title"),
              body: L("onboarding.step1.body"),
@@ -134,8 +136,15 @@ private func makeTourSteps(retentionBody: String, isCardView: Bool,
              body: L("onboarding.accentColor.body"),
              phase: .list, anchorKey: nil,
              showsAccentPicker: true),
+
+    TourStep(systemImage: "building.columns",
+             title: L("onboarding.genios.title"),
+             body: L("genios.hint"),
+             phase: .list, anchorKey: nil,
+             showsGeniosChooser: true),
 ].filter {
     !(isCardView && $0.isListViewOnly) && (showRetention || !$0.isRetention)
+        && (showGenios || !$0.showsGeniosChooser)
 } }
 
 /// Store-Seiten der anderen Merlin-Apps für den Schritt „Merlin entfaltet sich
@@ -155,7 +164,7 @@ private enum MerlinPlatformLinks {
     }
 }
 
-/// Vorschläge für die Akzentfarbe im letzten Tour-Schritt; der Standard
+/// Vorschläge für die Akzentfarbe im Tour-Schritt; der Standard
 /// (`#FF3B30`) steht vorn. Jede andere Farbe gibt es über den ColorPicker.
 private let accentColorPresets = ["#FF3B30", "#FF9500", "#34C759", "#007AFF", "#AF52DE", "#FF2D55"]
 
@@ -854,6 +863,8 @@ struct OnboardingTourView: View {
     @State private var showRetentionStep: Bool? = nil
     /// Farbwähler für eine eigene Akzentfarbe (Popover über der Karte).
     @State private var showAccentColorPicker = false
+    private let genios = GeniosLibraryStore.shared
+    @State private var showGeniosPicker = false
     @Environment(\.colorScheme) private var colorScheme
 
     /// Dim opacity: lighter in dark mode so the spotlight cutout stays visible
@@ -863,7 +874,8 @@ struct OnboardingTourView: View {
     private var tourSteps: [TourStep] {
         makeTourSteps(retentionBody: RetentionStore.shared.summaryText,
                       isCardView: isCardView,
-                      showRetention: showRetentionStep ?? retentionStepAvailable)
+                      showRetention: showRetentionStep ?? retentionStepAvailable,
+                      showGenios: !genios.libraries.isEmpty)
     }
 
     /// Löschfrist-Schritt nur, wenn der Server eine Frist kennt oder es Nextcloud
@@ -1006,6 +1018,17 @@ struct OnboardingTourView: View {
         .onChange(of: stepIndex) { _, _ in
             if step.anchorKey == "plusButton" {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { refreshPlusButton() }
+            }
+        }
+        .task { await genios.refresh() }
+        .sheet(isPresented: $showGeniosPicker) {
+            NavigationStack {
+                GeniosLibraryPickerView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button(L("common.done")) { showGeniosPicker = false }
+                        }
+                    }
             }
         }
     }
@@ -1279,6 +1302,11 @@ struct OnboardingTourView: View {
                     .padding(.bottom, 24)
             }
 
+            if step.showsGeniosChooser {
+                geniosChooser
+                    .padding(.bottom, 24)
+            }
+
             if step.showsCrossPromo {
                 crossPromoList
                     .padding(.bottom, 24)
@@ -1336,6 +1364,25 @@ struct OnboardingTourView: View {
             .padding(.vertical, 6)
             .background(Color(hexString: accentColorHex) ?? .red, in: Capsule())
             .fixedSize()
+    }
+
+    // MARK: Library card
+
+    /// Angehakte Bibliotheken und der Weg zur Liste; die passt nicht in die Karte.
+    private var geniosChooser: some View {
+        VStack(spacing: 10) {
+            ForEach(genios.selected) { library in
+                Label(library.name, systemImage: "checkmark")
+                    .font(.footnote)
+                    .foregroundStyle(.white.opacity(0.9))
+            }
+            Button {
+                showGeniosPicker = true
+            } label: {
+                crossPromoActionLabel(L("onboarding.genios.choose"))
+            }
+            .buttonStyle(.plain)
+        }
     }
 
     // MARK: Accent color
@@ -1418,6 +1465,10 @@ struct OnboardingTourView: View {
     /// dann bleibt ein offener Hinweis bestehen und erscheint als Meldung.
     private func finish(skipped: Bool = false) {
         pushAccentColorIfChanged()
+        // Nur, wenn die Frage zu sehen war: sonst fragt die Web-Oberfläche noch.
+        if step.showsGeniosChooser {
+            Task { await genios.markAsked() }
+        }
         UserDefaults.standard.set(true, forKey: "merlin_tour_done")
         // Die Tour enthält den Löschfrist-Schritt: ein offener Hinweis ist damit erledigt.
         if !skipped, showRetentionStep ?? retentionStepAvailable {

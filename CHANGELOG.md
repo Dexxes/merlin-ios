@@ -8,12 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- "Search on Genios" button in the reader for paywalled newspapers and magazines that
+  public libraries offer through GENIOS. It appears once you tick a library you
+  have a card for (under the subscription logins, or in the app tour) and opens
+  that library's search in the browser with the author and the publication week;
+  you sign in yourself. Not shown for sites where your own subscription login
+  works.
 - The playback position of videos is remembered now (ARD/ZDF/Arte player, lead
   video and YouTube articles), and audio and video positions are synced across
   devices. Needs merlin-nextcloud with the `media-position` endpoint; follows
   the "save reading progress" setting.
 
 ### Fixed
+- Settings: the sheet for website credentials no longer closes by itself when
+  it is opened for the first time.
 - The TikTok and X logos used as lead image and thumbnail are white instead of
   black in dark mode.
 - PDFs that use fonts which are neither embedded nor available on iOS (for

@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(MerlinShared)
+import MerlinShared
+#endif
 
 enum MerlinAPIError: LocalizedError {
     case notConfigured
@@ -564,6 +567,14 @@ actor MerlinAPI {
     func getSiteCredentials() async throws -> SiteCredentialsResponse {
         let req = try makeRequest("/user/site-credentials")
         return try await perform(req)
+    }
+
+    /// Bibliotheken mit GENIOS eBib (GET /genios-libraries).
+    func getGeniosLibraries() async throws -> [GeniosLibrary] {
+        struct Response: Decodable { let libraries: [GeniosLibrary] }
+        let req = try makeRequest("/genios-libraries")
+        let response: Response = try await perform(req)
+        return response.libraries
     }
 
     /// Legt Zugangsdaten für `domain` an/überschreibt sie und löst serverseitig sofort einen
