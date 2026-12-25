@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the "save reading progress" setting.
 
 ### Fixed
+- Settings: the sheet for website credentials no longer closes by itself when
+  it is opened for the first time.
 - The TikTok and X logos used as lead image and thumbnail are white instead of
   black in dark mode.
 - PDFs that use fonts which are neither embedded nor available on iOS (for

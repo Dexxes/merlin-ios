@@ -182,9 +182,6 @@ struct SettingsView: View {
                 } footer: {
                     Text(L("settings.paywall.footer"))
                 }
-                .sheet(isPresented: $showSiteCredentials) {
-                    SiteCredentialsView()
-                }
 
                 // MARK: - App preferences
                 Section {
@@ -376,6 +373,12 @@ struct SettingsView: View {
             }
             .navigationTitle(L("common.settings"))
             .navigationBarTitleDisplayMode(.inline)
+            // Am Form, nicht an der Section: Ein Modifier an einer Section gilt für
+            // jede ihrer Zeilen (Knopf und Fußzeile). Zwei Sheets an derselben
+            // Bindung schließen sich beim ersten Öffnen gleich wieder.
+            .sheet(isPresented: $showSiteCredentials) {
+                SiteCredentialsView()
+            }
             // fullScreenCover statt sheet — nested sheets auf iOS können
             // dazu führen dass beim Schließen des inneren Sheets der äußere
             // mitgeschlossen wird.
