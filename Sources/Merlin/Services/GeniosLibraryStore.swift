@@ -17,6 +17,8 @@ final class GeniosLibraryStore {
 
     private(set) var libraries: [GeniosLibrary]
     private(set) var selectedIDs: [String]
+    /// Warum die Liste zuletzt nicht geladen werden konnte; `nil` nach einem Erfolg.
+    private(set) var loadError: String?
 
     private enum Key {
         static let libraries = "merlin_genios_library_list"
@@ -38,12 +40,16 @@ final class GeniosLibraryStore {
         libraries.filter { selectedIDs.contains($0.id) }
     }
 
-    /// Lädt Liste und Auswahl. Ein Server ohne Genios-Liste liefert einen Fehler,
-    /// dann bleibt es beim Zwischengespeicherten.
+    /// Lädt Liste und Auswahl. Scheitert der Abruf, bleibt es beim
+    /// Zwischengespeicherten und `loadError` nennt den Grund.
     func refresh() async {
-        if let list = try? await MerlinAPI.shared.getGeniosLibraries() {
+        do {
+            let list = try await MerlinAPI.shared.getGeniosLibraries()
             libraries = list
+            loadError = nil
             defaults.set(try? JSONEncoder().encode(list), forKey: Key.libraries)
+        } catch {
+            loadError = error.localizedDescription
         }
         if defaults.bool(forKey: Key.pending) {
             await push()

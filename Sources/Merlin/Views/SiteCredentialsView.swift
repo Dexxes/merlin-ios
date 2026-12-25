@@ -58,9 +58,9 @@ struct SiteCredentialsView: View {
                     }
                 }
 
-                // Nur, wenn der Server eine Bibliotheksliste hat.
-                if !genios.libraries.isEmpty {
-                    Section {
+                // Immer sichtbar: Fehlt die Liste, steht hier der Grund.
+                Section {
+                    if !genios.libraries.isEmpty {
                         NavigationLink {
                             GeniosLibraryPickerView()
                         } label: {
@@ -70,9 +70,18 @@ struct SiteCredentialsView: View {
                             Text(library.name)
                                 .foregroundStyle(.secondary)
                         }
-                    } footer: {
-                        Text(L("genios.hint"))
+                    } else {
+                        Label(L("genios.title"), systemImage: "building.columns")
+                        if let loadError = genios.loadError {
+                            Text(loadError)
+                                .foregroundStyle(.red)
+                                .font(.footnote)
+                        } else {
+                            ProgressView()
+                        }
                     }
+                } footer: {
+                    Text(L("genios.hint"))
                 }
 
                 if let errorMessage = viewModel.errorMessage {
