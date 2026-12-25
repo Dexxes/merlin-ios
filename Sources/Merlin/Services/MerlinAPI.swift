@@ -332,12 +332,16 @@ actor MerlinAPI {
     }
 
     /// Pusht die Wiedergabeposition von Audio/Video (Sekunden + Client-Zeitstempel).
-    func updateMediaPosition(_ id: Int, position: Double, updatedAt: Int) async throws {
+    /// `media`: URL eines Players mitten im Text, nil = Aufmacher. Nur an Server geben,
+    /// die `inlineMediaPositions` liefern, ältere überschrieben sonst den Aufmacher-Stand.
+    func updateMediaPosition(_ id: Int, position: Double, updatedAt: Int, media: String? = nil) async throws {
         var req = try makeRequest("/articles/\(id)/media-position", method: "PUT")
-        req.httpBody = try JSONSerialization.data(withJSONObject: [
+        var body: [String: Any] = [
             "position": position,
             "updatedAt": updatedAt,
-        ])
+        ]
+        if let media { body["media"] = media }
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
         _ = try await performRaw(req)
     }
 

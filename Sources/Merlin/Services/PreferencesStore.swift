@@ -231,6 +231,7 @@ final class PreferencesStore: @unchecked Sendable {
         let keys = defaults.dictionaryRepresentation().keys.filter {
             $0.hasPrefix("merlin_pos_") || $0.hasPrefix("merlin_pct_") || $0.hasPrefix("merlin_pcts_")
                 || $0.hasPrefix("merlin_audio_pos_") || $0.hasPrefix("merlin_audio_ts_")
+                || $0.hasPrefix("merlin_inline_media_")
         }
         keys.forEach { defaults.removeObject(forKey: $0) }
     }
@@ -276,6 +277,18 @@ final class PreferencesStore: @unchecked Sendable {
     func saveMediaPosition(_ seconds: Double, updatedAt: Int, for articleId: Int) {
         defaults.set(seconds, forKey: "merlin_audio_pos_\(articleId)")
         defaults.set(updatedAt, forKey: "merlin_audio_ts_\(articleId)")
+    }
+
+    /// Stände der Player mitten im Text eines Artikels, Schlüssel ist die Medien-URL.
+    func savedInlineMediaPositions(for articleId: Int) -> [String: InlineMediaPosition] {
+        guard let data = defaults.data(forKey: "merlin_inline_media_\(articleId)") else { return [:] }
+        return (try? JSONDecoder().decode([String: InlineMediaPosition].self, from: data)) ?? [:]
+    }
+
+    func saveInlineMediaPosition(_ state: InlineMediaPosition, media: String, for articleId: Int) {
+        var all = savedInlineMediaPositions(for: articleId)
+        all[media] = state
+        defaults.set(try? JSONEncoder().encode(all), forKey: "merlin_inline_media_\(articleId)")
     }
 
     /// Wiedergabegeschwindigkeit (0,75–2,0), gilt für alle Audio-Artikel.
