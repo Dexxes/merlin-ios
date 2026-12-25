@@ -2461,8 +2461,7 @@ struct ArticleReaderView: View {
                 }
 
                 if NativeVideoHost.matches(current.url) {
-                    NativeVideoPlayerCard(articleId: current.id,
-                                          posterURL: current.imageUrl.flatMap(URL.init(string:)))
+                    nativeVideoPlayerCard
                 }
 
                 if let content = current.content, !content.isEmpty {
@@ -3334,10 +3333,6 @@ struct ArticleReaderView: View {
 
     private func audioPlayerCard(source: AudioSource) -> some View {
         let accent = Color(hexString: accentColorHex) ?? .red
-        let steps: [(height: CGFloat, color: Color)] = Self.accentSteps.map { step in
-            (height: step.height,
-             color: accent.mix(with: readerBgColor, by: 1 - step.amount, in: .perceptual))
-        }
         return AudioPlayerCard(
             audio: audio,
             article: current,
@@ -3347,8 +3342,26 @@ struct ArticleReaderView: View {
             accent: accent,
             onAccent: Color(hexString: onAccentHex) ?? .white,
             design: readerFont.swiftUIDesign,
-            steps: steps
+            steps: playerSteps
         )
+    }
+
+    private var playerSteps: [(height: CGFloat, color: Color)] {
+        let accent = Color(hexString: accentColorHex) ?? .red
+        return Self.accentSteps.map { step in
+            (height: step.height,
+             color: accent.mix(with: readerBgColor, by: 1 - step.amount, in: .perceptual))
+        }
+    }
+
+    /// Video als Aufmacher: randlos unter dem Plakat-Header wie sonst das Titelbild. Hat das
+    /// ausgeblendete Titelbild eine Bildunterschrift, steht sie im WebView direkt darunter und
+    /// bringt Akzentfläche und Tonstufen selbst mit.
+    private var nativeVideoPlayerCard: some View {
+        let captionFollows = current.content?.prefix(600).contains("<figcaption") ?? false
+        return NativeVideoPlayerCard(articleId: current.id,
+                                     posterURL: current.imageUrl.flatMap(URL.init(string:)),
+                                     steps: captionFollows ? [] : playerSteps)
     }
 
     /// Entfernt bei aktivem Audio-Player das führende Hero Image (Cover + Bildunterschrift zeigt
@@ -3476,8 +3489,8 @@ struct ArticleReaderView: View {
             .background(accent)
 
             // ── Tonstufen nur, wenn kein Titelbild im WebView die Fläche fortsetzt
-            //    (und der native Audio-Player sie nicht selbst unter dem Cover zeichnet) ──
-            if !readerLeadsWithHero && !hasNativeAudio {
+            //    (und kein nativer Player sie selbst unter Cover bzw. Video zeichnet) ──
+            if !readerLeadsWithHero && !hasNativeAudio && !NativeVideoHost.matches(current.url) {
                 ForEach(Self.accentSteps.indices, id: \.self) { i in
                     let step = Self.accentSteps[i]
                     Rectangle()
@@ -5291,6 +5304,8 @@ struct ArticleReaderView: View {
             pre code { background: none; padding: 0; }
             figure { margin: 1em 0 0; }
             figure:first-child { margin-top: 0; }
+            /* Titelbild, das als Cover im nativen Video-Player steckt: leere Figure ausblenden */
+            figure:empty { display: none !important; }
             figure img { display: block; margin-bottom: 0; }
             \(effectiveDark ? "figure.merlin-black-logo img { filter: invert(1); }" : "")
             figcaption { font-size: 0.75em; line-height: 1.4; color: \(accentText); text-align: left; margin-top: 2px; margin-bottom: 1em; }

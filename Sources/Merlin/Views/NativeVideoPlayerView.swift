@@ -30,6 +30,8 @@ struct NativeVideoPlayerCard: View {
     /// Artikel-Titelbild - dient als Player-Cover (wie das `poster`-Attribut bei HTML5-Video),
     /// bis der Nutzer auf Play tippt, statt sofort einen schwarzen Player-Rahmen zu zeigen.
     let posterURL: URL?
+    /// Tonstufen Akzent → Hintergrund unter dem Video, wie unter einem Titelbild.
+    let steps: [(height: CGFloat, color: Color)]
 
     /// Diagnose-Ausgabe für den `/video-stream`-Ladezustand - nur bei Developer Mode sichtbar
     /// (siehe Settings → Entwickler). War zeitweise unconditional, um zu beweisen, dass diese
@@ -49,7 +51,7 @@ struct NativeVideoPlayerCard: View {
     @State private var isFullScreen = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 0) {
             if developerMode {
                 Text("NativeVideoPlayerCard aktiv (Artikel \(articleId))")
                     .font(.system(size: 9, weight: .bold, design: .monospaced))
@@ -60,7 +62,7 @@ struct NativeVideoPlayerCard: View {
             }
 
             if !variants.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 0) {
                     if let player {
                         ZStack(alignment: .topTrailing) {
                             VideoPlayer(player: player)
@@ -85,6 +87,7 @@ struct NativeVideoPlayerCard: View {
                                 .contentShape(Rectangle())
                                 .onTapGesture {
                                     showCover = false
+                                    activateAudioSession()
                                     tracker?.resume()
                                     player.play()
                                 }
@@ -104,8 +107,9 @@ struct NativeVideoPlayerCard: View {
                             }
                         }
                         .frame(maxWidth: .infinity)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
+
+                    stepBands
 
                     if variants.count > 1 {
                         Picker(L("articleReader.video.variant"), selection: $selectedIndex) {
@@ -114,9 +118,10 @@ struct NativeVideoPlayerCard: View {
                             }
                         }
                         .pickerStyle(.menu)
+                        .padding(.horizontal, 20)
+                        .padding(.top, 6)
                     }
                 }
-                .padding(.top, 4)
                 .onChange(of: selectedIndex) { _, newIndex in
                     loadPlayer(for: variants[newIndex])
                 }
@@ -130,12 +135,11 @@ struct NativeVideoPlayerCard: View {
                 .aspectRatio(16.0 / 9.0, contentMode: .fit)
                 .frame(maxWidth: .infinity)
                 .clipped()
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .padding(.top, 4)
+                stepBands
+            } else {
+                stepBands
             }
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 8)
         .task(id: articleId) {
             await load()
         }
@@ -147,6 +151,23 @@ struct NativeVideoPlayerCard: View {
                     .ignoresSafeArea()
             }
         }
+    }
+
+    private var stepBands: some View {
+        VStack(spacing: 0) {
+            ForEach(steps.indices, id: \.self) { i in
+                Rectangle()
+                    .fill(steps[i].color)
+                    .frame(height: steps[i].height)
+            }
+        }
+    }
+
+    /// Ohne `.playback` bleibt das Video stumm, sobald der Klingelton ausgeschaltet ist.
+    private func activateAudioSession() {
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .moviePlayback)
+        try? session.setActive(true)
     }
 
     @ViewBuilder
