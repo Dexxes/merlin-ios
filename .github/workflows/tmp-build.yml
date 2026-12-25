@@ -7,4 +7,5 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
-      - run: xcodebuild -scheme Merlin -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|BUILD|warning: .*(MediaPosition|ArticleReaderView)" | head -60; test ${PIPESTATUS[0]} -eq 0
+      - run: |
+          xcodebuild -scheme Merlin -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|BUILD|warning: .*(MediaPosition|ArticleReaderView)" | head -60; test ${PIPESTATUS[0]} -eq 0
