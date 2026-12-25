@@ -816,6 +816,29 @@ private let merlinInlineMediaJS: String = #"""
   // Start fragt die Seite die gemerkte Stelle an (Antwort: merlinResumeMedia),
   // erst danach wird gemeldet.
   var resumers={};
+  // „Weiter bei …“ auf dem Player, solange noch nichts abgespielt wurde.
+  var badges={};
+  function showResume(key,label){
+    var b=badges[key];
+    if(!b||b.media.dataset.merlinPlayed)return;
+    if(!label){if(b.el){b.el.remove();b.el=null;}return;}
+    if(!b.el){
+      b.el=document.createElement('button');
+      b.el.type='button';
+      b.el.className='merlin-inline-resume';
+      b.el.addEventListener('click',function(){b.media.play();});
+      b.player.appendChild(b.el);
+    }
+    b.el.textContent=label;
+  }
+  function watchResume(key,media,player){
+    badges[key]={media:media,player:player,el:null};
+    media.addEventListener('play',function(){
+      media.dataset.merlinPlayed='1';
+      if(badges[key].el){badges[key].el.remove();badges[key].el=null;}
+    });
+  }
+  window.merlinShowResume=function(labels){for(var k in badges)showResume(k,labels[k]||'');};
   window.merlinResumeMedia=function(seconds,key){if(resumers[key||''])resumers[key||''](seconds);};
   function trackPosition(media,key){
     var asked=false,resumed=false,last=0;
@@ -855,7 +878,8 @@ private let merlinInlineMediaJS: String = #"""
     var poster=figure.querySelector('img');
     if(kind==='video'&&poster&&(poster.currentSrc||poster.src))media.poster=poster.currentSrc||poster.src;
     media.src=src;
-    trackPosition(media,source.hasAttribute('data-media-hero')?'':src);
+    var key=source.hasAttribute('data-media-hero')?'':src;
+    trackPosition(media,key);
 
     var player=document.createElement('merlin-inline-player');
     player.className='merlin-inline-player--'+kind;
@@ -879,12 +903,16 @@ private let merlinInlineMediaJS: String = #"""
     }
     figure.insertBefore(player,figure.firstChild);
     figure.classList.add(PLAYABLE);
+    watchResume(key,media,player);
 
     media.addEventListener('error',function(){
       if(player.parentNode)player.parentNode.removeChild(player);
       figure.classList.remove(PLAYABLE);
     },{once:true});
   });
+  // Die App antwortet mit merlinShowResume(), ggf. ein zweites Mal mit dem Stand vom Server.
+  var keys=Object.keys(badges);
+  if(keys.length)window.webkit.messageHandlers.mediaPosition.postMessage({peek:keys});
 })();
 """#
 
@@ -1735,6 +1763,33 @@ weak var webView:   WKWebView?
             webView.evaluateJavaScript(script, completionHandler: nil)
         }
 
+        /// „Weiter bei …“ für die Player im Text: erst mit dem lokalen Stand, dann noch
+        /// einmal, falls der Server einen neueren hat.
+        private func showResumeLabels(_ keys: [String], in webView: WKWebView?) {
+            let articleId = self.articleId
+            func apply() {
+                var labels: [String: String] = [:]
+                for key in keys {
+                    let position = key.isEmpty
+                        ? MediaPositionStore.position(for: articleId)
+                        : MediaPositionStore.position(for: articleId, media: key)
+                    if position > 1 {
+                        labels[key] = String(format: L("audioPlayer.resumeAt"), AudioTime.format(position))
+                    }
+                }
+                guard let data = try? JSONEncoder().encode(labels),
+                      let json = String(data: data, encoding: .utf8) else { return }
+                webView?.evaluateJavaScript(
+                    "window.merlinShowResume && window.merlinShowResume(\(json))", completionHandler: nil)
+            }
+            apply()
+            Task { @MainActor in
+                guard let article = try? await MerlinAPI.shared.getArticle(articleId) else { return }
+                MediaPositionStore.merge(article)
+                apply()
+            }
+        }
+
         // MARK: WKScriptMessageHandler – highlight + toggleUI messages from JS
 
         func userContentController(_ userContentController: WKUserContentController,
@@ -1747,6 +1802,10 @@ weak var webView:   WKWebView?
             // Player im Text (merlinInlineMediaJS): Position merken/fortsetzen.
             // `media` ist leer beim Aufmacher, sonst die URL des Players.
             if message.name == "mediaPosition", let body = message.body as? [String: Any] {
+                if let keys = body["peek"] as? [String] {
+                    showResumeLabels(keys, in: message.webView)
+                    return
+                }
                 let media = body["media"] as? String ?? ""
                 if body["start"] != nil {
                     let position = media.isEmpty
@@ -5500,6 +5559,14 @@ struct ArticleReaderView: View {
               -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
             }
             merlin-inline-player.merlin-inline-player--playing .merlin-inline-play { display: none; }
+            merlin-inline-player { position: relative; }
+            merlin-inline-player .merlin-inline-resume {
+              position: absolute; top: 8px; left: 50%; transform: translateX(-50%); margin: 0; padding: 4px 12px;
+              border: 0; border-radius: 999px; -webkit-appearance: none; appearance: none;
+              color: #fff; background: rgba(0,0,0,0.55); font-family: -apple-system, sans-serif; font-size: 14px; font-weight: 600;
+              font-variant-numeric: tabular-nums; white-space: nowrap;
+            }
+            merlin-inline-player.merlin-inline-player--cover .merlin-inline-resume { top: calc(50% + 46px); }
             figure.merlin-inline-media > .merlin-inline-media-source {
               margin: 4px 0 1em; font-size: 0.85em;
             }
