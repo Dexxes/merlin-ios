@@ -4,7 +4,7 @@ on:
     branches: [claude/project-thread-6atrk1]
 jobs:
   test:
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: ReminderTests in an isolated package (the full package needs UIKit)
@@ -17,7 +17,7 @@ jobs:
           cat > "$P/Package.swift" <<'SWIFT'
           // swift-tools-version: 5.9
           import PackageDescription
-          let package = Package(name: "p", platforms: [.macOS(.v13)], targets: [
+          let package = Package(name: "p", targets: [
               .target(name: "MerlinShared"),
               .testTarget(name: "MerlinSharedTests", dependencies: ["MerlinShared"]),
           ])
