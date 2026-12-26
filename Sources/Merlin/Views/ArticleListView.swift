@@ -1,5 +1,10 @@
 import SwiftUI
 
+@MainActor
+private final class VisibleCards {
+    var ids: Set<Int> = []
+}
+
 struct ArticleListView: View {
     @Environment(AppNavigator.self) private var navigator
     @Environment(ArticlesViewModel.self) private var viewModel
@@ -40,6 +45,10 @@ struct ArticleListView: View {
     @State private var statusBarHeight: CGFloat = 0
     @State private var showReminders = false
     @State private var showTagSheet = false
+    /// Breiter als hoch: Kartenansicht zweispaltig.
+    @State private var isLandscape = false
+    /// Gerade sichtbare Karten, als Klasse, damit Scrollen nichts neu zeichnet.
+    @State private var visibleCards = VisibleCards()
 
     var body: some View {
         NavigationStack {
@@ -425,39 +434,26 @@ struct ArticleListView: View {
         viewModel.selectedTagId == nil && viewModel.selectedFilter.kind == .archive
     }
 
+    /// Zeigt im Querformat (breiter als hoch) zwei Kartenspalten.
     private var articleGrid: some View {
-        // Echte List-Zeilen statt eines einzelnen LazyVGrid als Row-Inhalt:
-        // GridItem(.flexible()) ist ohnehin nur eine Spalte, das LazyVGrid
-        // stapelt die Karten also nur vertikal wie eine Liste. Als einzelne
-        // List-Zeile verwirrte das aber die Positionsberechnung von
-        // .refreshable in Kombination mit .searchable (Ladeindikator sprang
-        // über die Suchleiste). Mit echten, mehreren List-Zeilen pro Artikel
-        // – wie in articleList – verhält sich der Refresh-Control korrekt.
         ScrollViewReader { scrollProxy in
-        List {
-            ForEach(viewModel.filteredArticles) { article in
-                ArticleCardView(
-                    article: article,
-                    onToggleFavorite: { Task { await viewModel.toggleFavorite(article) } },
-                    onToggleArchive:  { Task { await viewModel.toggleArchive(article) } },
-                    onDelete:         { Task { await viewModel.delete(article) } },
-                    onEditTags:       { tagSheetArticle = article },
-                    onRename:         { renameArticle = article },
-                    onTap:            { selectedArticle = article },
-                    showFavoriteAction: viewModel.selectedFilter.kind != .favorites,
-                    showArchiveAction:  !isArchiveView,
-                    showArchivedState:  !isArchiveView
-                )
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(ScrollViewGrabber(holder: listScrollView))
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
-                .onAppear { viewModel.loadMoreIfNeeded(currentItem: article) }
+        Group {
+            if isLandscape {
+                cardColumns
+            } else {
+                cardList
             }
-            loadMoreFooter
-                .listRowBackground(Color.clear)
+        }
+        // Ohne Sicherheitsabstände messen, sonst macht die Tastatur beim Suchen
+        // aus dem Hochformat ein „Querformat“.
+        .background {
+            Color.clear
+                .onGeometryChange(for: Bool.self) { proxy in
+                    proxy.size.width > proxy.size.height
+                } action: { landscape in
+                    setLandscape(landscape, proxy: scrollProxy)
+                }
+                .ignoresSafeArea()
         }
         .listStyle(.plain)
         // Neue Karten nach einer Aktualisierung einschieben, die übrigen rücken nach.
@@ -516,6 +512,82 @@ struct ArticleListView: View {
         .overlay(alignment: .bottomTrailing) {
             scrollToTopButton(scrollProxy)
         }
+        }
+    }
+
+    // Echte List-Zeilen statt eines einzelnen LazyVGrid als Row-Inhalt: Als
+    // einzelne List-Zeile verwirrte das Grid die Positionsberechnung von
+    // .refreshable in Kombination mit .searchable (Ladeindikator sprang über
+    // die Suchleiste).
+    private var cardList: some View {
+        List {
+            ForEach(viewModel.filteredArticles) { article in
+                articleCard(article)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(ScrollViewGrabber(holder: listScrollView))
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
+            loadMoreFooter
+                .listRowBackground(Color.clear)
+        }
+    }
+
+    // Kein List: Zwei Karten in einer List-Zeile teilten sich Kontextmenü und
+    // Hervorhebung beim langen Drücken.
+    private var cardColumns: some View {
+        ScrollView {
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 2),
+                spacing: 12
+            ) {
+                Section {
+                    ForEach(viewModel.filteredArticles) { article in
+                        articleCard(article)
+                            .background(ScrollViewGrabber(holder: listScrollView))
+                    }
+                } footer: {
+                    loadMoreFooter
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+        }
+    }
+
+    private func articleCard(_ article: Article) -> some View {
+        ArticleCardView(
+            article: article,
+            onToggleFavorite: { Task { await viewModel.toggleFavorite(article) } },
+            onToggleArchive:  { Task { await viewModel.toggleArchive(article) } },
+            onDelete:         { Task { await viewModel.delete(article) } },
+            onEditTags:       { tagSheetArticle = article },
+            onRename:         { renameArticle = article },
+            onTap:            { selectedArticle = article },
+            showFavoriteAction: viewModel.selectedFilter.kind != .favorites,
+            showArchiveAction:  !isArchiveView,
+            showArchivedState:  !isArchiveView
+        )
+        .onAppear {
+            visibleCards.ids.insert(article.id)
+            viewModel.loadMoreIfNeeded(currentItem: article)
+        }
+        .onDisappear { visibleCards.ids.remove(article.id) }
+    }
+
+    /// Beim Drehen wechselt die Scroll-Ansicht; ist schon weiter gescrollt,
+    /// danach wieder zur obersten sichtbaren Karte springen.
+    private func setLandscape(_ landscape: Bool, proxy: ScrollViewProxy) {
+        guard landscape != isLandscape else { return }
+        let anchor = showScrollToTop
+            ? viewModel.filteredArticles.first { visibleCards.ids.contains($0.id) }?.id
+            : nil
+        visibleCards.ids.removeAll()
+        isLandscape = landscape
+        if let anchor {
+            DispatchQueue.main.async { proxy.scrollTo(anchor, anchor: .top) }
         }
     }
 
