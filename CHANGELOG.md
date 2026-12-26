@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- "Read from here": select a word in an article and tap the new button next to
+  "Quote card" to have it read aloud from that word on. Needs a server with the
+  matching merlin-nextcloud change; older servers start at the beginning.
 - Reminders right in the share sheet, with quick choices (this evening, tomorrow,
   weekend, next week, own date and time). The reminder sheet in the reader offers
   the same choices; their times are set in Settings.

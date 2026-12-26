@@ -2,6 +2,12 @@ import Foundation
 import AVFoundation
 import NaturalLanguage
 
+/// Startstelle für „Ab hier vorlesen“: Artikeltext ab dort und ungefähre Lage (0 bis 1).
+struct ReadAloudSpot: Decodable, Sendable {
+    let from: String
+    let pos: Double
+}
+
 // MARK: – PiperAudioService
 
 /// Lädt TTS-Audio vom Merlin-Server per Streaming und spielt es progressiv ab.
@@ -78,7 +84,7 @@ final class PiperAudioService: NSObject, ObservableObject {
 
     // MARK: – Public API
 
-    func start(articleId: Int, lang: String, estimatedSeconds: Double? = nil) {
+    func start(articleId: Int, lang: String, estimatedSeconds: Double? = nil, from spot: ReadAloudSpot? = nil) {
         stopInternal()
         hasContent       = true
         currentArticleId = articleId
@@ -97,7 +103,7 @@ final class PiperAudioService: NSObject, ObservableObject {
         // nicht auf dem MainActor. UI-Updates in doStart() erfolgen explizit
         // per await MainActor.run { }.
         downloadWorkTask = Task.detached { [weak self] in
-            await self?.doStart(articleId: articleId, lang: lang, authHeader: authHeader)
+            await self?.doStart(articleId: articleId, lang: lang, spot: spot, authHeader: authHeader)
         }
     }
 
@@ -196,13 +202,13 @@ final class PiperAudioService: NSObject, ObservableObject {
     // nonisolated: läuft auf dem cooperative Thread Pool, nicht auf dem MainActor.
     // Alle Schreibzugriffe auf @Published-Properties und MainActor-only-Objekte
     // (stallTimer, player, …) erfolgen explizit per await MainActor.run { }.
-    private nonisolated func doStart(articleId: Int, lang: String, authHeader: String) async {
+    private nonisolated func doStart(articleId: Int, lang: String, spot: ReadAloudSpot?, authHeader: String) async {
 
         // ── 1. Stream-URL aufbauen ────────────────────────────────────────────
         let streamUrl: URL
         do {
             // ttsStreamURL ist nonisolated → kein unnötiger Actor-Hop
-            streamUrl = try MerlinAPI.shared.ttsStreamURL(articleId: articleId, lang: lang)
+            streamUrl = try MerlinAPI.shared.ttsStreamURL(articleId: articleId, lang: lang, spot: spot)
         } catch {
             await MainActor.run {
                 self.isLoading    = false
