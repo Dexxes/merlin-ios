@@ -2461,9 +2461,11 @@ struct ArticleReaderView: View {
     // MARK: – Genios search
 
     /// Ein Such-Link je Genios-Adresse der angehakten Bibliotheken (GeniosSearch). Leer auch,
-    /// solange die Zugangsdaten nicht geladen sind oder ein eigener Login funktioniert.
+    /// bei Artikeln ohne Paywall, solange die Zugangsdaten nicht geladen sind oder ein
+    /// eigener Login funktioniert.
     private var geniosLinks: [(name: String, url: URL)] {
-        guard let geniosLoginDomains, !current.isProcessing, current.fileId == nil else { return [] }
+        guard current.requiresLoginDomain != nil || current.isPaywalled,
+              let geniosLoginDomains, !current.isProcessing, current.fileId == nil else { return [] }
         let authors = current.authors?.map(\.name) ?? []
         var links: [(name: String, url: URL)] = []
         for library in GeniosLibraryStore.shared.selected {
