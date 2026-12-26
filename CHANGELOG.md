@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- "Read from here": select a word in an article and tap the new button next to
+  "Quote card" to have it read aloud from that word on. Needs a server with the
+  matching merlin-nextcloud change; older servers start at the beginning.
 - Rename tags: long-press a tag in the tag list and choose "Rename…".
 - "Hide archived" as the first item of the gear menu while a tag is open. It
   replaces the eye button there, and the choice is remembered.
@@ -39,6 +42,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the "save reading progress" setting.
 
 ### Fixed
+- Read aloud shows the correct audio length: the finished file is measured
+  instead of assuming 64 kbps, and the estimate while loading comes from the
+  server (`X-Merlin-Audio-Duration`).
 - A YouTube video at the top of an article (e.g. heise.de c't uplink) is shown in
   place of the lead image and can be played, flush below the header like the image.
 - ARD, ZDF, 3sat and Arte videos play with sound when the ring switch is off.
