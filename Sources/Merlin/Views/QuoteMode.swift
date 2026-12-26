@@ -1696,6 +1696,26 @@ struct QuoteOpenButton: View {
     }
 }
 
+/// Glas-Knopf „Ab hier vorlesen“ neben „Zitat-Tafel“.
+struct ReadFromHereButton: View {
+    let textColor: Color
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(L("articleReader.sideMenu.readFromHere"), systemImage: "speaker.wave.2")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(textColor)
+                .lineLimit(1)
+                .padding(.horizontal, 18)
+                .frame(height: 40)
+                .modifier(QuoteGlassCapsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 /// Liquid Glass ab iOS 26, sonst Material.
 /// Runder Glas-Knopf (X oben rechts): Liquid Glass ab iOS 26, sonst Material.
 private struct QuoteGlassCircle: ViewModifier {

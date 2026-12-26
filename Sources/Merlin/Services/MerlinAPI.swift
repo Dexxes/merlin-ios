@@ -678,7 +678,7 @@ actor MerlinAPI {
     /// unter identischem Pfad-Suffix auf beiden Backends (siehe
     /// merlin-server/src/Controller/TtsController.php), nur das Präfix
     /// unterscheidet sich - gleiche Logik wie makeRequest().
-    nonisolated func ttsStreamURL(articleId: Int, lang: String) throws -> URL {
+    nonisolated func ttsStreamURL(articleId: Int, lang: String, spot: ReadAloudSpot? = nil) throws -> URL {
         // Direkt auf CredentialsStore.shared zugreifen statt auf das actor-isolierte
         // credentials-Property, da diese Funktion nonisolated ist.
         let store = CredentialsStore.shared
@@ -686,9 +686,16 @@ actor MerlinAPI {
         let base = store.nextcloudUrl
         let apiPrefix = store.backendKind == .standalone ? "/api" : "/index.php/apps/merlin/api"
         let safeLang = lang.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "de"
-        guard let url = URL(string: "\(base)\(apiPrefix)/articles/\(articleId)/tts?lang=\(safeLang)") else {
+        guard var components = URLComponents(string: "\(base)\(apiPrefix)/articles/\(articleId)/tts?lang=\(safeLang)") else {
             throw MerlinAPIError.notConfigured
         }
+        if let spot {
+            components.queryItems?.append(contentsOf: [
+                URLQueryItem(name: "from", value: spot.from),
+                URLQueryItem(name: "pos", value: String(format: "%.4f", spot.pos))
+            ])
+        }
+        guard let url = components.url else { throw MerlinAPIError.notConfigured }
         return url
     }
 

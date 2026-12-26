@@ -238,6 +238,36 @@ private let merlinHighlightJS: String = #"""
   // öffnen. An einer frischen Auswahl wird noch nichts eingefärbt: Swift
   // bekommt nur die Position und öffnet das Kommentarfeld. Erst der
   // abgeschickte Kommentar legt die (unterstrichene) Stelle an.
+  // „Ab hier vorlesen“: der Text ab dem ersten markierten Wort und dessen
+  // ungefähre Lage (0 bis 1); der Server sucht die Stelle in seinem Vorlesetext.
+  // Ohne Bildunterschriften und Boxen, die nicht vorgelesen werden. '' = nichts.
+  window.merlinReadFromSpot=function(){
+    const sel=window.getSelection();
+    let r=pendingRange;
+    if(!r&&sel&&!sel.isCollapsed&&sel.rangeCount>0)r=sel.getRangeAt(0);
+    if(!r||!document.body.contains(r.commonAncestorContainer))return '';
+    const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+    const skip='figcaption,merlin-support-box,merlin-author-box,script,style,noscript';
+    let text='',start=-1,n;
+    while((n=w.nextNode())){
+      if(n.parentElement&&n.parentElement.closest(skip))continue;
+      if(start<0){
+        if(n===r.startContainer){
+          let o=r.startOffset;
+          while(o>0&&/[\p{L}\p{N}]/u.test(n.data[o-1]))o--;
+          start=text.length+o;
+        }else if(r.comparePoint(n,0)>=0){start=text.length;}
+      }
+      text+=n.data;
+    }
+    if(start<0||!text.slice(start).trim())return '';
+    const spot=JSON.stringify({from:text.slice(start,start+200),pos:start/text.length});
+    endEditing();
+    pendingRange=null;selectedHighlightId=null;
+    sel?.removeAllRanges();
+    return spot;
+  };
+
   window.merlinCommentFromNative=function(){
     endEditing();
     if(selectedHighlightId!==null){
@@ -1397,6 +1427,16 @@ private struct HighlightToolbarBackground: ViewModifier {
         if webView == nil, let pdfComment { return pdfComment() }
         webView?.evaluateJavaScript(
             "window.merlinCommentFromNative && window.merlinCommentFromNative()")
+    }
+
+    /// „Ab hier vorlesen“: Stelle der Auswahl (siehe `merlinReadFromSpot`),
+    /// hebt die Auswahl auf.
+    func readFromSpot() async -> ReadAloudSpot? {
+        guard let webView,
+              let json = (try? await webView.evaluateJavaScript(
+                  "window.merlinReadFromSpot?window.merlinReadFromSpot():''")) as? String,
+              let data = json.data(using: .utf8) else { return nil }
+        return try? JSONDecoder().decode(ReadAloudSpot.self, from: data)
     }
 
     /// "Im Text zeigen": scrollt den Reader zur Markierung und lässt sie kurz
@@ -3043,10 +3083,16 @@ struct ArticleReaderView: View {
                 let quoteButton = quoteAccessibilityAction.map {
                     QuoteOpenButton(textColor: readerFgColor, action: $0)
                 }
+                let readButton: ReadFromHereButton? = current.isPDF ? nil
+                    : ReadFromHereButton(textColor: readerFgColor, action: { readFromSelection() })
+                let selectionButtons = HStack(spacing: 10) {
+                    if let quoteButton { quoteButton }
+                    if let readButton { readButton }
+                }
                 let toolbarStack = VStack(spacing: 10) {
-                    if !dockTop, let quoteButton { quoteButton }
+                    if !dockTop { selectionButtons }
                     toolbarView
-                    if dockTop, let quoteButton { quoteButton }
+                    if dockTop { selectionButtons }
                 }
                     // Only matters for the initial mount (a genuine
                     // insertion each time a new selection starts) — the
@@ -3878,12 +3924,27 @@ struct ArticleReaderView: View {
         if piperTTS.hasContent {
             piperTTS.stop()
         } else {
-            let sampleText = current.excerpt ?? current.title
-            let lang = PiperAudioService.detectLanguage(text: sampleText)
-            let estimated = current.readingTime > 0
-                ? Double(current.readingTime) * 60.0 * 0.7
-                : nil
-            piperTTS.start(articleId: current.id, lang: lang, estimatedSeconds: estimated)
+            startReadAloud()
+        }
+    }
+
+    /// Liest den Artikel vor, mit `spot` erst ab dieser Stelle.
+    private func startReadAloud(from spot: ReadAloudSpot? = nil) {
+        let sampleText = current.excerpt ?? current.title
+        let lang = PiperAudioService.detectLanguage(text: sampleText)
+        let estimated = current.readingTime > 0
+            ? Double(current.readingTime) * 72.0 * (1 - (spot?.pos ?? 0))
+            : nil
+        piperTTS.start(articleId: current.id, lang: lang, estimatedSeconds: estimated, from: spot)
+    }
+
+    /// Knopf „Ab hier vorlesen“ an der Markierungsleiste.
+    private func readFromSelection() {
+        Task {
+            guard let spot = await highlightActions.readFromSpot() else { return }
+            toolbarScrollBaseline = nil
+            hideHighlightToolbar()
+            startReadAloud(from: spot)
         }
     }
 

@@ -228,6 +228,7 @@
 "articleReader.sideMenu.setReminder" = "Set Reminder…";
 "articleReader.sideMenu.share" = "Share…";
 "articleReader.sideMenu.startReadAloud" = "Read Aloud";
+"articleReader.sideMenu.readFromHere" = "Read from here";
 "articleReader.sideMenu.stopReadAloud" = "Stop Reading Aloud";
 "articleReader.topMenu.actions" = "Article actions";
 "articleReader.topMenu.appearance" = "Appearance";

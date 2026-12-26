@@ -2,6 +2,12 @@ import Foundation
 import AVFoundation
 import NaturalLanguage
 
+/// Startstelle für „Ab hier vorlesen“: Artikeltext ab dort und ungefähre Lage (0 bis 1).
+struct ReadAloudSpot: Decodable, Sendable {
+    let from: String
+    let pos: Double
+}
+
 // MARK: – PiperAudioService
 
 /// Lädt TTS-Audio vom Merlin-Server per Streaming und spielt es progressiv ab.
@@ -11,8 +17,8 @@ import NaturalLanguage
 ///   Bei einem langen Artikel (3+ Minuten Audio) = 3+ Minuten Wartezeit.
 ///
 ///   URLSession.bytes liefert einen AsyncSequence von Bytes. Wir schreiben
-///   jeden 64-KB-Block sofort in eine Temp-Datei. Sobald 256 KB (≈ 32 Sekunden
-///   Audio bei 64 kbps) angekommen sind, starten wir AVPlayer auf der lokalen
+///   jeden 64-KB-Block sofort in eine Temp-Datei. Sobald 24 KB (≈ 4 Sekunden
+///   Audio bei 48 kbps) angekommen sind, starten wir AVPlayer auf der lokalen
 ///   Datei. AVPlayer liest die Datei sequenziell und spielt ab, während der
 ///   Download im Hintergrund weiterläuft.
 ///
@@ -78,7 +84,7 @@ final class PiperAudioService: NSObject, ObservableObject {
 
     // MARK: – Public API
 
-    func start(articleId: Int, lang: String, estimatedSeconds: Double? = nil) {
+    func start(articleId: Int, lang: String, estimatedSeconds: Double? = nil, from spot: ReadAloudSpot? = nil) {
         stopInternal()
         hasContent       = true
         currentArticleId = articleId
@@ -97,7 +103,7 @@ final class PiperAudioService: NSObject, ObservableObject {
         // nicht auf dem MainActor. UI-Updates in doStart() erfolgen explizit
         // per await MainActor.run { }.
         downloadWorkTask = Task.detached { [weak self] in
-            await self?.doStart(articleId: articleId, lang: lang, authHeader: authHeader)
+            await self?.doStart(articleId: articleId, lang: lang, spot: spot, authHeader: authHeader)
         }
     }
 
@@ -196,13 +202,13 @@ final class PiperAudioService: NSObject, ObservableObject {
     // nonisolated: läuft auf dem cooperative Thread Pool, nicht auf dem MainActor.
     // Alle Schreibzugriffe auf @Published-Properties und MainActor-only-Objekte
     // (stallTimer, player, …) erfolgen explizit per await MainActor.run { }.
-    private nonisolated func doStart(articleId: Int, lang: String, authHeader: String) async {
+    private nonisolated func doStart(articleId: Int, lang: String, spot: ReadAloudSpot?, authHeader: String) async {
 
         // ── 1. Stream-URL aufbauen ────────────────────────────────────────────
         let streamUrl: URL
         do {
             // ttsStreamURL ist nonisolated → kein unnötiger Actor-Hop
-            streamUrl = try MerlinAPI.shared.ttsStreamURL(articleId: articleId, lang: lang)
+            streamUrl = try MerlinAPI.shared.ttsStreamURL(articleId: articleId, lang: lang, spot: spot)
         } catch {
             await MainActor.run {
                 self.isLoading    = false
@@ -280,6 +286,15 @@ final class PiperAudioService: NSObject, ObservableObject {
         }
 
         let expectedBytes = (response as? HTTPURLResponse)?.expectedContentLength ?? -1
+
+        // Der Server schätzt die Länge aus dem Text, das ist genauer als die Lesezeit.
+        if let header = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "X-Merlin-Audio-Duration"),
+           let seconds = Double(header), seconds > 0 {
+            await MainActor.run {
+                guard !Task.isCancelled else { return }
+                self.totalDuration = seconds * 1000
+            }
+        }
 
         // ── 6. Bytes in Temp-Datei streamen; nach Schwellwert Wiedergabe starten
         //
@@ -359,12 +374,19 @@ final class PiperAudioService: NSObject, ObservableObject {
 
         guard !Task.isCancelled else { return }
 
+        // Exakte Dauer aus der fertigen Datei lesen: die Bitrate legt der Server fest.
+        let asset = AVURLAsset(url: tempURL, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        let exactSeconds = (try? await asset.load(.duration))?.seconds
+
+        guard !Task.isCancelled else { return }
+
         await MainActor.run {
             self.receivedBytes    = totalReceived
             self.downloadIsDone   = true
             self.downloadProgress = 1.0
-            // Exakte Dauer aus tatsächlich empfangenen Bytes: 64 kbps → 8 Bytes/ms
-            self.totalDuration = Double(totalReceived) / 8.0
+            if let exactSeconds, exactSeconds.isFinite, exactSeconds > 0 {
+                self.totalDuration = exactSeconds * 1000
+            }
 
             // Artikel war kürzer als der Puffer → jetzt starten
             if !playbackStarted && totalReceived > 0 {
@@ -390,6 +412,10 @@ final class PiperAudioService: NSObject, ObservableObject {
             MainActor.assumeIsolated {
                 guard let self, self.isPlaying else { return }
                 self.elapsed = time.seconds * 1000   // → Millisekunden
+                // War die Schätzung zu kurz, nicht über die angezeigte Länge hinauszählen.
+                if !self.downloadIsDone, let total = self.totalDuration, self.elapsed > total {
+                    self.totalDuration = self.elapsed
+                }
             }
         }
 
