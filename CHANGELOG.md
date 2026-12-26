@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Rename tags: long-press a tag in the tag list and choose "Rename…".
+- "Hide archived" as the first item of the gear menu while a tag is open. It
+  replaces the eye button there, and the choice is remembered.
 - The full-screen image viewer shows the image caption and credit. Long captions
   are shortened; tap to read them in full. Tap the image to hide the caption
   and the other controls.
