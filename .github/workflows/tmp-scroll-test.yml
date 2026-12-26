@@ -1,0 +1,26 @@
+name: tmp-scroll-test
+on:
+  push:
+    branches: [claude/project-thread-hz1bhv]
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scroll-to-top in simulator
+        run: |
+          APP=ci-temp/ScrollTest.app; mkdir -p $APP
+          xcrun -sdk iphonesimulator swiftc -parse-as-library -target arm64-apple-ios18.0-simulator ci-temp/ScrollTest.swift -o $APP/ScrollTest
+          plutil -create xml1 $APP/Info.plist
+          plutil -insert CFBundleIdentifier -string de.test.scroll $APP/Info.plist
+          plutil -insert CFBundleExecutable -string ScrollTest $APP/Info.plist
+          plutil -insert CFBundlePackageType -string APPL $APP/Info.plist
+          plutil -insert UILaunchScreen -json '{}' $APP/Info.plist
+          DEV=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k,v in sorted(d.items()) if 'iOS-26' in k for x in v if x['name'].startswith('iPhone')][0])")
+          xcrun simctl boot $DEV; xcrun simctl bootstatus $DEV
+          xcrun simctl install $DEV $APP
+          xcrun simctl launch --console-pty $DEV de.test.scroll | tee out.txt
+          grep RESULT out.txt
+      - name: Build app
+        run: xcodebuild -scheme Merlin -destination 'generic/platform=iOS Simulator' build -quiet
