@@ -117,7 +117,6 @@ struct ImageLightboxView: View {
                 LightboxCaption(
                     text: visibleCaption,
                     imageHeight: imageSizes[state.imageURLs[visibleIndex]]?.height,
-                    hasCounter: state.imageURLs.count > 1,
                     expanded: $captionExpanded
                 )
                 .offset(y: dragOffset)
@@ -156,12 +155,27 @@ struct ImageLightboxView: View {
             VStack {
                 HStack {
                     Spacer()
-                    Button { dismissAnimated(upward: false) } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.title)
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(.white, Color.white.opacity(0.25))
-                            .shadow(color: .black.opacity(0.4), radius: 4)
+                    VStack(spacing: 8) {
+                        Button { dismissAnimated(upward: false) } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.title)
+                                .symbolRenderingMode(.palette)
+                                .foregroundStyle(.white, Color.white.opacity(0.25))
+                                .shadow(color: .black.opacity(0.4), radius: 4)
+                        }
+
+                        // ── Bildzähler (mittig unter dem X) ──────────────────
+                        if state.imageURLs.count > 1 && liveText == nil {
+                            Text("\(visibleIndex + 1) / \(state.imageURLs.count)")
+                                .font(.footnote.monospacedDigit())
+                                .foregroundStyle(.white.opacity(0.7))
+                                .shadow(color: .black.opacity(0.8), radius: 2)
+                                // Breiter als der Knopf, ohne ihn zu verschieben.
+                                .fixedSize()
+                                .frame(width: 34)
+                                .opacity(controlsHidden ? 0 : 1)
+                                .animation(.easeInOut(duration: 0.25), value: controlsHidden)
+                        }
                     }
                     .padding(.top, 56)
                     .padding(.trailing, 20)
@@ -210,20 +224,6 @@ struct ImageLightboxView: View {
                         .padding(.bottom, 84)
                 }
                 .transition(.opacity)
-            }
-
-            // ── Page counter ─────────────────────────────────────────────────
-            if state.imageURLs.count > 1 && liveText == nil {
-                VStack {
-                    Spacer()
-                    Text("\(visibleIndex + 1) / \(state.imageURLs.count)")
-                        .font(.footnote.monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.7))
-                        .padding(.bottom, 28)
-                }
-                .opacity(controlsHidden ? 0 : 1)
-                .allowsHitTesting(false)
-                .animation(.easeInOut(duration: 0.25), value: controlsHidden)
             }
         }
         // Vertical drag → dismiss; blocked while image is zoomed
@@ -304,7 +304,6 @@ private struct LightboxCaption: View {
 
     let text: String
     let imageHeight: CGFloat?
-    let hasCounter: Bool
     @Binding var expanded: Bool
 
     @State private var height: CGFloat = 0
@@ -343,10 +342,10 @@ private struct LightboxCaption: View {
 
     private func textTop(in size: CGSize) -> CGFloat? {
         if size.width > size.height {
-            return max(0, size.height - height - (hasCounter ? 76 : 20))
+            return max(0, size.height - height - 20)
         }
         guard let imageHeight else { return nil }
-        // Unterkante des mittig eingepassten Bildes, aber über Zähler und Knopf.
+        // Unterkante des mittig eingepassten Bildes, aber über dem Live-Text-Knopf.
         let below = (size.height + imageHeight) / 2 + 12
         let lowest = size.height - 110 - height
         return max(0, min(below, lowest))
