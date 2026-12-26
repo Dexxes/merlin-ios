@@ -31,7 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - A YouTube video at the top of an article (e.g. heise.de c't uplink) is shown in
-  place of the lead image and can be played.
+  place of the lead image and can be played, flush below the header like the image.
 - ARD, ZDF, 3sat and Arte videos play with sound when the ring switch is off.
 - Their video now sits edge to edge under the article header, like a lead image,
   instead of as a small card inside the article.

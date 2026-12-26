@@ -2441,7 +2441,7 @@ struct ArticleReaderView: View {
         if let yps = youtubePlayerState {
             YouTubePlayerView(state: yps)
                 .frame(width: yps.rect.width, height: yps.rect.height)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .clipShape(RoundedRectangle(cornerRadius: yps.rect.minX <= 0 ? 0 : 8))
                 .offset(x: yps.rect.minX, y: yps.rect.minY)
         }
     }
@@ -5416,6 +5416,9 @@ struct ArticleReaderView: View {
             body > figure:first-child img {
               width: 100%; margin: 0 !important; border-radius: 0 !important;
             }
+            /* YouTube-Karte anstelle des Titelbilds: randlos wie das Bild, ohne Lücke zum Kopf
+               (die Karte bringt Abstand und Ecken als Inline-Style mit). */
+            body > figure:first-child .merlin-yt-embed { margin: 0 !important; border-radius: 0 !important; }
             body > figure:first-child figcaption {
               margin: 0; padding: 10px 20px 14px;
               color: \(onAccent);
