@@ -460,6 +460,8 @@ struct ArticleListView: View {
                 .listRowBackground(Color.clear)
         }
         .listStyle(.plain)
+        // Neue Karten nach einer Aktualisierung einschieben, die übrigen rücken nach.
+        .animation(.easeInOut(duration: 0.4), value: viewModel.newArticlesRevision)
         .scrollContentBackground(.hidden)
         // Platz für die schwebenden Knöpfe oben und die Leiste unten.
         .contentMargins(.top, 52, for: .scrollContent)
