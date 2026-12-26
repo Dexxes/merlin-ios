@@ -355,6 +355,8 @@ private struct LightboxCaption: View {
 
 // MARK: – Zoomable image cell
 
+/// Lädt das Bild und zeigt es in einer zoombaren `UIScrollView`. Bewusst ohne
+/// SwiftUI-Gesten: die nahmen der umgebenden Seiten-ScrollView das Wischen weg.
 private struct ZoomableImageView: View {
 
     let urlString: String
@@ -362,154 +364,146 @@ private struct ZoomableImageView: View {
     var onImageSize: (CGSize) -> Void = { _ in }
     var onTap: () -> Void = {}
 
-    /// Scale committed after each gesture ends.
-    @State private var committedScale: CGFloat = 1.0
-    /// Live magnification during an active pinch — bypasses the normal
-    /// SwiftUI state pipeline for frame-rate-accurate updates.
-    @GestureState private var pinchDelta: CGFloat = 1.0
-
-    /// Live drag translation during an active pan.
-    @GestureState private var panDelta: CGSize = .zero
-    /// Pan offset committed after each drag ends.
-    @State private var committedOffset: CGSize = .zero
-
-    /// Last zoomed/not-zoomed state reported to the parent, so it's only
-    /// notified when the boundary is actually crossed rather than on every
-    /// pinch delta — that used to fire a parent re-render on every frame of
-    /// a live pinch, which is what made zooming back out feel choppy.
-    @State private var reportedZoomed = false
-
-    /// Eingepasste Bildgröße und Größe der Seite, um das Verschieben zu begrenzen.
-    @State private var imageSize: CGSize = .zero
-    @State private var pageSize: CGSize = .zero
-
-    private let maxScale: CGFloat = 5.0
-
-    /// Effective scale applied to the image every frame. Kept free of side
-    /// effects since it's evaluated during view body computation.
-    private var liveScale: CGFloat {
-        max(1.0, min(maxScale, committedScale * pinchDelta))
-    }
-    /// Effective offset applied to the image every frame.
-    private var liveOffset: CGSize {
-        guard liveScale > 1.05 else { return .zero }
-        return clamped(CGSize(
-            width:  committedOffset.width  + panDelta.width,
-            height: committedOffset.height + panDelta.height
-        ), scale: liveScale)
-    }
-
-    /// Das vergrößerte Bild bleibt bildschirmfüllend: seine Kanten lassen sich
-    /// höchstens bis an den Rand ziehen, kleinere Seiten bleiben mittig.
-    private func clamped(_ offset: CGSize, scale: CGFloat) -> CGSize {
-        let maxX = max(0, (imageSize.width  * scale - pageSize.width)  / 2)
-        let maxY = max(0, (imageSize.height * scale - pageSize.height) / 2)
-        return CGSize(
-            width:  min(maxX, max(-maxX, offset.width)),
-            height: min(maxY, max(-maxY, offset.height))
-        )
-    }
+    @State private var image: UIImage?
+    @State private var failed = false
 
     var body: some View {
-        if let url = URL(string: urlString) {
-            AsyncImage(url: url) { phase in
-                switch phase {
-                case .empty:
-                    ProgressView()
-                        .tint(.white)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                case .success(let img):
-                    img
-                        .resizable()
-                        .scaledToFit()
-                        .onGeometryChange(for: CGSize.self, of: { $0.size }) { size in
-                            imageSize = size
-                            onImageSize(size)
-                        }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .onGeometryChange(for: CGSize.self, of: { $0.size }) { size in
-                            pageSize = size
-                            committedOffset = clamped(committedOffset, scale: committedScale)
-                        }
-                        .scaleEffect(liveScale)
-                        .offset(liveOffset)
-                        // Pinch to zoom — @GestureState drives liveScale directly,
-                        // no intermediate @State update per frame.
-                        .gesture(
-                            MagnificationGesture()
-                                .updating($pinchDelta) { value, state, _ in
-                                    state = value
-                                }
-                                .onChanged { value in
-                                    reportZoom(committedScale * value)
-                                }
-                                .onEnded { value in
-                                    let next = max(1.0, min(maxScale, committedScale * value))
-                                    if next < 1.05 {
-                                        withAnimation(.spring(response: 0.3)) { resetZoom() }
-                                    } else {
-                                        committedScale = next
-                                        committedOffset = clamped(committedOffset, scale: next)
-                                        reportZoom(next)
-                                    }
-                                }
-                        )
-                        // Drag to pan (only when zoomed)
-                        .simultaneousGesture(
-                            DragGesture(minimumDistance: 5)
-                                .updating($panDelta) { value, state, _ in
-                                    guard committedScale > 1.05 else { return }
-                                    state = value.translation
-                                }
-                                .onEnded { value in
-                                    guard committedScale > 1.05 else { return }
-                                    committedOffset = clamped(CGSize(
-                                        width:  committedOffset.width  + value.translation.width,
-                                        height: committedOffset.height + value.translation.height
-                                    ), scale: committedScale)
-                                },
-                            // Erst gezoomt aktiv, sonst bremst die Geste das Blättern.
-                            including: committedScale > 1.05 ? .all : .subviews
-                        )
-                        // Double-tap: toggle between 2.5× and reset
-                        .onTapGesture(count: 2) {
-                            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                                if committedScale > 1.05 {
-                                    resetZoom()
-                                } else {
-                                    committedScale = 2.5
-                                    reportZoom(2.5)
-                                }
-                            }
-                        }
-                        // Einfacher Tipp (nach dem Doppeltipp deklariert, wartet auf ihn)
-                        .onTapGesture { onTap() }
-
-                case .failure:
-                    Image(systemName: "photo.slash")
-                        .font(.largeTitle)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                @unknown default:
-                    EmptyView()
-                }
+        Group {
+            if let image {
+                ZoomingScrollView(image: image,
+                                  onZoomChange: onZoomChange,
+                                  onImageSize: onImageSize,
+                                  onTap: onTap)
+            } else if failed {
+                Image(systemName: "photo.slash")
+                    .font(.largeTitle)
+                    .foregroundStyle(.secondary)
+            } else {
+                ProgressView()
+                    .tint(.white)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task(id: urlString) { await load() }
     }
 
-    private func resetZoom() {
-        committedScale  = 1.0
-        committedOffset = .zero
-        reportZoom(1.0)
+    private func load() async {
+        guard image == nil else { return }
+        guard let url = URL(string: urlString),
+              let (data, _) = try? await URLSession.shared.data(from: url),
+              let loaded = UIImage(data: data) else {
+            failed = !Task.isCancelled
+            return
+        }
+        image = loaded
+    }
+}
+
+/// Pinch-Zoom, Verschieben (bis zu den Bildrändern) und Doppeltipp übernimmt
+/// `UIScrollView` selbst.
+private struct ZoomingScrollView: UIViewRepresentable {
+
+    let image: UIImage
+    let onZoomChange: (Bool) -> Void
+    let onImageSize: (CGSize) -> Void
+    let onTap: () -> Void
+
+    func makeUIView(context: Context) -> ZoomView { ZoomView(image: image) }
+
+    func updateUIView(_ view: ZoomView, context: Context) {
+        view.onZoomChange = onZoomChange
+        view.onImageSize = onImageSize
+        view.onTap = onTap
     }
 
-    /// Notifies the parent only when the zoomed/not-zoomed boundary changes.
-    private func reportZoom(_ scale: CGFloat) {
-        let zoomed = scale > 1.05
-        guard zoomed != reportedZoomed else { return }
-        reportedZoomed = zoomed
-        onZoomChange(zoomed)
+    /// Nimmt immer den angebotenen Platz, nie die Bildgröße.
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: ZoomView, context: Context) -> CGSize? {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    final class ZoomView: UIScrollView, UIScrollViewDelegate {
+
+        var onZoomChange: (Bool) -> Void = { _ in }
+        var onImageSize: (CGSize) -> Void = { _ in }
+        var onTap: () -> Void = {}
+
+        private let imageView: UIImageView
+        private var laidOutSize: CGSize = .zero
+        private var zoomed = false
+
+        init(image: UIImage) {
+            imageView = UIImageView(image: image)
+            super.init(frame: .zero)
+            delegate = self
+            maximumZoomScale = 5
+            showsHorizontalScrollIndicator = false
+            showsVerticalScrollIndicator = false
+            contentInsetAdjustmentBehavior = .never
+            // Ungezoomt gehört das Wischen der Seiten-ScrollView dahinter.
+            isScrollEnabled = false
+            addSubview(imageView)
+
+            let double = UITapGestureRecognizer(target: self, action: #selector(doubleTapped))
+            double.numberOfTapsRequired = 2
+            addGestureRecognizer(double)
+            let single = UITapGestureRecognizer(target: self, action: #selector(singleTapped))
+            single.require(toFail: double)
+            addGestureRecognizer(single)
+        }
+
+        required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+        /// Neue Größe (erstes Layout, Drehen): Bild neu einpassen.
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard bounds.size != laidOutSize, bounds.width > 0, bounds.height > 0,
+                  let size = imageView.image?.size, size.width > 0, size.height > 0 else { return }
+            laidOutSize = bounds.size
+            zoomScale = 1
+            let scale = min(bounds.width / size.width, bounds.height / size.height)
+            let fitted = CGSize(width: size.width * scale, height: size.height * scale)
+            imageView.frame = CGRect(origin: .zero, size: fitted)
+            contentSize = fitted
+            center()
+            contentOffset = CGPoint(x: -contentInset.left, y: -contentInset.top)
+            report()
+            // Nicht während des SwiftUI-Layouts dessen Zustand ändern.
+            DispatchQueue.main.async { [weak self] in self?.onImageSize(fitted) }
+        }
+
+        /// Seiten, die kleiner als der Bildschirm sind, bleiben mittig.
+        private func center() {
+            let x = max(0, (bounds.width - contentSize.width) / 2)
+            let y = max(0, (bounds.height - contentSize.height) / 2)
+            contentInset = UIEdgeInsets(top: y, left: x, bottom: y, right: x)
+        }
+
+        private func report() {
+            let now = zoomScale > 1.05
+            isScrollEnabled = now
+            guard now != zoomed else { return }
+            zoomed = now
+            DispatchQueue.main.async { [weak self] in self?.onZoomChange(now) }
+        }
+
+        func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
+
+        func scrollViewDidZoom(_ scrollView: UIScrollView) {
+            center()
+            report()
+        }
+
+        @objc private func singleTapped() { onTap() }
+
+        @objc private func doubleTapped(_ tap: UITapGestureRecognizer) {
+            if zoomScale > 1.05 {
+                setZoomScale(1, animated: true)
+            } else {
+                let point = tap.location(in: imageView)
+                let size = CGSize(width: bounds.width / 2.5, height: bounds.height / 2.5)
+                zoom(to: CGRect(x: point.x - size.width / 2, y: point.y - size.height / 2,
+                                width: size.width, height: size.height), animated: true)
+            }
+        }
     }
 }
