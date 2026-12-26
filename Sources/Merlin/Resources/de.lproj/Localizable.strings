@@ -382,7 +382,7 @@
 "reminders.list.emptyMessage" = "Tippe im Artikelmenü auf \"Erinnern\", um eine Erinnerung zu setzen.";
 "reminders.list.emptyTitle" = "Keine Erinnerungen";
 "reminders.list.title" = "Erinnerungen";
-"reminders.notification.body" = "Dein gespeicherter Artikel wartet auf dich.";
+"reminders.notification.body" = "Du hast mich gebeten, dich hieran zu erinnern:";
 "reminders.sheet.dateTimeLabel" = "Datum & Uhrzeit";
 "reminders.sheet.removeButton" = "Erinnerung entfernen";
 "reminders.sheet.titleEdit" = "Erinnerung ändern";

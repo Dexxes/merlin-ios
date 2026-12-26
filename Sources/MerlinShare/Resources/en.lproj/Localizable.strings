@@ -195,7 +195,7 @@
 "reminders.sheet.titleEdit" = "Edit Reminder";
 "reminders.sheet.titleSet" = "Set Reminder";
 "reminders.error.permissionDenied" = "Please allow notifications in Settings to set reminders.";
-"reminders.notification.body" = "Your saved article is waiting for you.";
+"reminders.notification.body" = "You asked me to remind you of this:";
 "reminders.quick.custom" = "Pick date & time";
 "reminders.quick.label" = "Remind me";
 "reminders.quick.nextWeek" = "Next week";

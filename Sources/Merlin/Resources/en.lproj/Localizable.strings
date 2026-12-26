@@ -382,7 +382,7 @@
 "reminders.list.emptyMessage" = "Tap \"Set Reminder\" in the article menu to create one.";
 "reminders.list.emptyTitle" = "No Reminders";
 "reminders.list.title" = "Reminders";
-"reminders.notification.body" = "Your saved article is waiting for you.";
+"reminders.notification.body" = "You asked me to remind you of this:";
 "reminders.sheet.dateTimeLabel" = "Date & Time";
 "reminders.sheet.removeButton" = "Remove Reminder";
 "reminders.sheet.titleEdit" = "Edit Reminder";

@@ -112,8 +112,9 @@ public enum ReminderNotification {
 
     public static func request(articleId: Int, title: String, body: String, date: Date) -> UNNotificationRequest {
         let content      = UNMutableNotificationContent()
-        content.title    = title
-        content.body     = body
+        // `body` endet mit einem Doppelpunkt, der Name des Gespeicherten folgt darauf.
+        content.title    = "Merlin"
+        content.body     = "\(body) \(title)"
         content.sound    = .default
         content.userInfo = ["articleId": articleId, "remindAt": Int(date.timeIntervalSince1970)]
         content.categoryIdentifier = categoryIdentifier
