@@ -702,10 +702,16 @@ private let merlinHighlightJS: String = #"""
 })();
 """#
 
-// MARK: – Image tap JS (tapping any img sends index + all srcs to Swift)
+// MARK: – Image tap JS (tapping any img sends index + all srcs + captions to Swift)
 
 private let merlinImageTapJS: String = #"""
 (function(){
+  // Bildunterschrift (inkl. Bildquelle) der umgebenden <figure>, sonst leer.
+  function captionOf(img){
+    var fig=img.closest('figure');
+    var cap=fig&&fig.querySelector('figcaption');
+    return cap?cap.innerText.trim():'';
+  }
   function wire(img,getAll){
     if(img.dataset.merlinTap)return;
     if(img.closest('.merlin-yt-embed'))return; // Thumbnail eines YouTube-Platzhalters — eigene Handhabung in merlinYoutubeTapJS
@@ -715,11 +721,12 @@ private let merlinImageTapJS: String = #"""
     img.addEventListener('click',function(e){
       e.stopPropagation();
       e.preventDefault(); // prevent <a>-wrapped images from triggering link navigation
-      var all=getAll();
-      var srcs=all.map(function(i){return i.currentSrc||i.src;}).filter(Boolean);
+      var all=getAll().filter(function(i){return i.currentSrc||i.src;});
+      var srcs=all.map(function(i){return i.currentSrc||i.src;});
+      var captions=all.map(captionOf);
       var idx=all.indexOf(img);
       if(idx<0)idx=0;
-      window.webkit.messageHandlers.imageTap.postMessage({index:idx,srcs:srcs});
+      window.webkit.messageHandlers.imageTap.postMessage({index:idx,srcs:srcs,captions:captions});
     });
   }
   function all(){return Array.from(document.querySelectorAll('img')).filter(function(i){return !i.closest('.merlin-yt-embed')&&!i.closest('merlin-support-box,merlin-author-box')&&!i.closest('.merlin-inline-media--playable');});}
@@ -1568,7 +1575,7 @@ struct ArticleWebView: UIViewRepresentable {
     /// SwiftUI ScrollView can resize the fixed frame around this view.
     var onHeightChange: ((CGFloat) -> Void)?        = nil
     /// Called when the user taps an image; delivers tapped index + all src URLs.
-    var onImageTapped:  ((Int, [String]) -> Void)?  = nil
+    var onImageTapped:  ((Int, [String], [String]) -> Void)?  = nil
     /// Called when the user taps a YouTube placeholder card; delivers the
     /// video id, an optional start-time in seconds (both from rewriteYouTubeEmbeds)
     /// and the card's frame in the WebView's coordinate space.
@@ -1728,7 +1735,7 @@ struct ArticleWebView: UIViewRepresentable {
         var onLinkTapped:   ((URL) -> Void)?
         var onToggleUI:     (() -> Void)?
         var onHeightChange: ((CGFloat) -> Void)?
-        var onImageTapped:  ((Int, [String]) -> Void)?
+        var onImageTapped:  ((Int, [String], [String]) -> Void)?
         var onYouTubeTapped: ((String, Int?, CGRect) -> Void)?
         var onYouTubeRectChanged: ((CGRect) -> Void)?
         var onSelectionChanged: ((CGRect, String?) -> Void)?
@@ -1839,7 +1846,8 @@ weak var webView:   WKWebView?
                let body  = message.body as? [String: Any],
                let index = body["index"] as? Int,
                let srcs  = body["srcs"]  as? [String] {
-                DispatchQueue.main.async { [weak self] in self?.onImageTapped?(index, srcs) }
+                let captions = body["captions"] as? [String] ?? []
+                DispatchQueue.main.async { [weak self] in self?.onImageTapped?(index, srcs, captions) }
                 return
             }
 
@@ -2573,8 +2581,8 @@ struct ArticleReaderView: View {
                             }
                         },
                         onHeightChange: { h in webViewHeight = max(200, h) },
-                        onImageTapped:  { idx, srcs in
-                            lightboxState = LightboxState(initialIndex: idx, imageURLs: srcs)
+                        onImageTapped:  { idx, srcs, captions in
+                            lightboxState = LightboxState(initialIndex: idx, imageURLs: srcs, captions: captions)
                         },
                         onYouTubeTapped: { videoId, start, rect in
                             // Nur das Video, das der Artikel selbst ist, merkt sich die Position.
