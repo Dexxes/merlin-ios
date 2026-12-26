@@ -41,7 +41,6 @@ struct ArticleListView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollViewReader { scrollProxy in
             Group {
                 if !CredentialsStore.shared.isConfigured {
                     unconfiguredView
@@ -56,9 +55,6 @@ struct ArticleListView: View {
             }
             .overlay(alignment: .top) {
                 cardTopChrome
-            }
-            .overlay(alignment: .bottomTrailing) {
-                scrollToTopButton(scrollProxy)
             }
             .overlay(alignment: .bottom) {
                 if !cardSearchFocused, CredentialsStore.shared.isConfigured {
@@ -185,7 +181,6 @@ struct ArticleListView: View {
                     .animation(.spring(response: 0.35, dampingFraction: 0.8), value: viewModel.archiveToast)
                     .padding(.top, 8)
                 }
-            }
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -436,6 +431,7 @@ struct ArticleListView: View {
         // .refreshable in Kombination mit .searchable (Ladeindikator sprang
         // über die Suchleiste). Mit echten, mehreren List-Zeilen pro Artikel
         // – wie in articleList – verhält sich der Refresh-Control korrekt.
+        ScrollViewReader { scrollProxy in
         List {
             ForEach(viewModel.filteredArticles) { article in
                 ArticleCardView(
@@ -512,6 +508,10 @@ struct ArticleListView: View {
         }
         .animation(.easeInOut(duration: 0.2), value: viewModel.isLoading)
         .background(Color(.systemGroupedBackground))
+        .overlay(alignment: .bottomTrailing) {
+            scrollToTopButton(scrollProxy)
+        }
+        }
     }
 
     // MARK: Schwebende Bedienelemente (Karten- und Listenansicht)
@@ -681,8 +681,7 @@ struct ArticleListView: View {
     /// sichtbar ist, weil daneben auf dem iPhone kein Platz ist.
     @ViewBuilder
     private func scrollToTopButton(_ proxy: ScrollViewProxy) -> some View {
-        if showScrollToTop, !cardSearchFocused, CredentialsStore.shared.isConfigured,
-           !viewModel.filteredArticles.isEmpty {
+        if showScrollToTop, !cardSearchFocused {
             Button {
                 guard let firstId = viewModel.filteredArticles.first?.id else { return }
                 withAnimation { proxy.scrollTo(firstId, anchor: .top) }
@@ -769,6 +768,7 @@ struct ArticleListView: View {
     }
 
     private var articleList: some View {
+        ScrollViewReader { scrollProxy in
         List {
             ForEach(viewModel.filteredArticles) { article in
                 Button {
@@ -804,6 +804,10 @@ struct ArticleListView: View {
             updateChromeVisibility(offset: offset)
         }
         .refreshable { await viewModel.load() }
+        .overlay(alignment: .bottomTrailing) {
+            scrollToTopButton(scrollProxy)
+        }
+        }
     }
 
     /// Letzte Zeile der Card- und Listenansicht, solange der Server ältere
