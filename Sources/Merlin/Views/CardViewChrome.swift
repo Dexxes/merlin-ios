@@ -116,6 +116,8 @@ struct CardViewBottomBar: View {
         }
         .buttonStyle(.plain)
         .floatingGlassCapsule()
+        // Rechts daneben sitzt ggf. der Nach-oben-Knopf.
+        .padding(.horizontal, 68)
     }
 
     private var bar: some View {

@@ -61,6 +61,7 @@
 "articleList.filter.unseen" = "Ungesehen";
 "articleList.filter.videos" = "Videos";
 "articleList.miniPlayer.fallbackTitle" = "Vorlesen";
+"articleList.scrollToTop" = "Nach oben";
 "articleList.searchPlaceholder" = "Artikel suchen";
 "articleList.unconfigured.message" = "Öffne die Einstellungen und gib deine Nextcloud-URL, deinen Benutzernamen und dein App-Passwort ein.";
 "articleList.unconfigured.openSettingsButton" = "Einstellungen öffnen";

@@ -61,6 +61,7 @@
 "articleList.filter.videos" = "Videos";
 "articleList.loadMore.retryButton" = "Load older articles";
 "articleList.miniPlayer.fallbackTitle" = "Reading aloud";
+"articleList.scrollToTop" = "Scroll to top";
 "articleList.searchPlaceholder" = "Search articles";
 "articleList.unconfigured.message" = "Open Settings and enter your Nextcloud URL, username, and app password.";
 "articleList.unconfigured.openSettingsButton" = "Open Settings";

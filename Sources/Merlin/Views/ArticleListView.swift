@@ -28,6 +28,9 @@ struct ArticleListView: View {
     @State private var showRetentionNotice = false
     // Schwebende Bedienelemente (CardViewChrome.swift), Karten- und Listenansicht.
     @State private var chromeVisible = true
+    /// Nach-oben-Knopf unten rechts, sobald weiter als `scrollToTopThreshold` gescrollt.
+    @State private var showScrollToTop = false
+    private let scrollToTopThreshold: CGFloat = 300
     /// Scroll-Position, ab der die nächste Richtungsänderung zählt.
     @State private var chromeAnchorOffset: CGFloat = 0
     @State private var isCardSearchActive = false
@@ -38,6 +41,7 @@ struct ArticleListView: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { scrollProxy in
             Group {
                 if !CredentialsStore.shared.isConfigured {
                     unconfiguredView
@@ -52,6 +56,9 @@ struct ArticleListView: View {
             }
             .overlay(alignment: .top) {
                 cardTopChrome
+            }
+            .overlay(alignment: .bottomTrailing) {
+                scrollToTopButton(scrollProxy)
             }
             .overlay(alignment: .bottom) {
                 if !cardSearchFocused, CredentialsStore.shared.isConfigured {
@@ -83,6 +90,8 @@ struct ArticleListView: View {
             }
             .onChange(of: isCardView) { _, _ in
                 showChrome()
+                // Die neue Ansicht beginnt oben und meldet das nicht von selbst.
+                showScrollToTop = false
                 closeCardSearch()
             }
             .onChange(of: scenePhase) { old, new in
@@ -176,6 +185,7 @@ struct ArticleListView: View {
                     .animation(.spring(response: 0.35, dampingFraction: 0.8), value: viewModel.archiveToast)
                     .padding(.top, 8)
                 }
+            }
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -667,6 +677,31 @@ struct ArticleListView: View {
         .allowsHitTesting(chromeVisible || isCardSearchActive)
     }
 
+    /// Schwebt unten rechts; steht über der unteren Leiste, solange diese
+    /// sichtbar ist, weil daneben auf dem iPhone kein Platz ist.
+    @ViewBuilder
+    private func scrollToTopButton(_ proxy: ScrollViewProxy) -> some View {
+        if showScrollToTop, !cardSearchFocused, CredentialsStore.shared.isConfigured,
+           !viewModel.filteredArticles.isEmpty {
+            Button {
+                guard let firstId = viewModel.filteredArticles.first?.id else { return }
+                withAnimation { proxy.scrollTo(firstId, anchor: .top) }
+            } label: {
+                Image(systemName: "arrow.up")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .floatingGlassCircle()
+            .accessibilityLabel(L("articleList.scrollToTop"))
+            .padding(.trailing, 16)
+            .padding(.bottom, chromeVisible ? 64 : 8)
+            .transition(.scale.combined(with: .opacity))
+        }
+    }
+
     private var chromeDivider: some View {
         Rectangle()
             .fill(Color.secondary.opacity(0.35))
@@ -707,6 +742,10 @@ struct ArticleListView: View {
     /// wieder ein. Erst nach 24 pt in die neue Richtung, damit kleine
     /// Zitterbewegungen nichts auslösen; ganz oben sind sie immer sichtbar.
     private func updateChromeVisibility(offset: CGFloat) {
+        let isFarDown = offset > scrollToTopThreshold
+        if isFarDown != showScrollToTop {
+            withAnimation(.easeInOut(duration: 0.2)) { showScrollToTop = isFarDown }
+        }
         if offset <= 10 {
             chromeAnchorOffset = offset
             showChrome()
