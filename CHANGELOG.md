@@ -18,8 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Audio players in the middle of an article (e.g. ARD Sounds episodes on ard.de)
   show the episode cover, and every player remembers its own playback position,
   synced across devices. Needs merlin-nextcloud 1.1.2.
-- "Search on Genios" button in the reader for paywalled newspapers and magazines that
-  public libraries offer through GENIOS. It appears once you tick a library you
+- "Search on Genios" button on articles that are behind a paywall, for newspapers
+  and magazines that public libraries offer through GENIOS. It appears once you tick a library you
   have a card for (under the subscription logins, or in the app tour) and opens
   that library's search in the browser with the author and the publication week;
   you sign in yourself. Not shown for sites where your own subscription login
