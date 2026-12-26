@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Sites Merlin cannot read are reported as soon as you save them (share sheet,
+  "+", links in an article), and no article is created. Needs the matching
+  merlin-nextcloud or standalone server.
 - "Read from here": select a word in an article and tap the new button next to
   "Quote card" to have it read aloud from that word on. Needs a server with the
   matching merlin-nextcloud change; older servers start at the beginning.

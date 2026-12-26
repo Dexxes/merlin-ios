@@ -2391,6 +2391,8 @@ struct ArticleReaderView: View {
     @State private var tappedLinkURL:      URL? = nil
     /// Link aus dem Link-Dialog, der mit Tags hinzugefügt werden soll (nil = Sheet zu).
     @State private var addWithTagsLink:    AddWithTagsLink? = nil
+    /// Fehler beim „Zu Merlin hinzufügen“ eines Links (z. B. nicht unterstützte Seite).
+    @State private var linkAddError:       String? = nil
     @State private var lightboxState:      LightboxState? = nil
     /// Termin aus dem erkannten Text eines Bildes (Link unter „Erkannter Text“).
     @State private var eventSuggestion:    RecognizedTextEvent? = nil
@@ -3183,6 +3185,7 @@ struct ArticleReaderView: View {
         ) {
             linkDialogActions
         }
+        .modifier(LinkAddErrorAlert(message: $linkAddError))
         .sheet(item: $addWithTagsLink) { link in
             AddArticleSheet(viewModel: viewModel, initialURL: link.url)
         }
@@ -3276,7 +3279,7 @@ struct ArticleReaderView: View {
         let snapshot = current
         Task {
             await viewModel.delete(snapshot)
-            _ = try? await viewModel.addArticle(url: snapshot.url, tagIds: snapshot.tags.map(\.id))
+            _ = try? await viewModel.addArticle(url: snapshot.url, tagIds: snapshot.tags.map(\.id), checkSupport: false)
             isRetryingAfterPaywall = false
             dismiss()
         }
@@ -3409,7 +3412,10 @@ struct ArticleReaderView: View {
                 UIApplication.shared.open(url)
             }
             Button(L("articleReader.linkDialog.addToMerlin")) {
-                Task { try? await viewModel.addArticle(url: url.absoluteString) }
+                Task {
+                    do { try await viewModel.addArticle(url: url.absoluteString) }
+                    catch { linkAddError = error.localizedDescription }
+                }
             }
             Button(L("articleReader.linkDialog.addWithTags")) {
                 addWithTagsLink = AddWithTagsLink(url: url.absoluteString)
@@ -6062,6 +6068,21 @@ private struct AppearanceSheet: View {
 }
 
 /// Identifiable-Hülle für `.sheet(item:)` beim "Mit Tags hinzufügen" aus dem Link-Dialog.
+private struct LinkAddErrorAlert: ViewModifier {
+    @Binding var message: String?
+
+    func body(content: Content) -> some View {
+        content.alert(L("common.error"), isPresented: .init(
+            get: { message != nil },
+            set: { if !$0 { message = nil } }
+        )) {
+            Button(L("common.ok")) { message = nil }
+        } message: {
+            Text(message ?? "")
+        }
+    }
+}
+
 private struct AddWithTagsLink: Identifiable {
     let url: String
     var id: String { url }

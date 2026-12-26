@@ -156,6 +156,8 @@ struct AddArticleSheet: View {
         errorMessage = nil
         Task {
             do {
+                // Vor dem Anlegen neuer Tags: eine nicht unterstützte Seite ändert nichts.
+                try await MerlinAPI.shared.assertSupported(url)
                 var tagIds = selectedTagIds
                 if !pendingTags.isEmpty {
                     let created = try await MerlinAPI.shared.resolveTagIds(for: pendingTags, parentId: newTagParentId)
