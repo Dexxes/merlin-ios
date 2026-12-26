@@ -3867,7 +3867,7 @@ struct ArticleReaderView: View {
             let sampleText = current.excerpt ?? current.title
             let lang = PiperAudioService.detectLanguage(text: sampleText)
             let estimated = current.readingTime > 0
-                ? Double(current.readingTime) * 60.0 * 0.7
+                ? Double(current.readingTime) * 72.0
                 : nil
             piperTTS.start(articleId: current.id, lang: lang, estimatedSeconds: estimated)
         }
