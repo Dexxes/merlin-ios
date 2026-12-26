@@ -11,6 +11,8 @@ import SwiftUI
 struct CachedAsyncImage<Content: View, Placeholder: View>: View {
 
     let url: URL?
+    /// Bild sanft über den Platzhalter einblenden (Kartenansicht).
+    var fadeIn = false
     @ViewBuilder let content:     (Image) -> Content
     @ViewBuilder let placeholder: () -> Placeholder
 
@@ -39,7 +41,7 @@ struct CachedAsyncImage<Content: View, Placeholder: View>: View {
 
         // Fast path: already on disk – no network needed.
         if let img = loadFromDisk(url: url) {
-            await MainActor.run { uiImage = img }
+            await show(img)
             return
         }
 
@@ -48,7 +50,12 @@ struct CachedAsyncImage<Content: View, Placeholder: View>: View {
         // URL will hit the fast path above.
         let cached = await ImageCacheService.shared.fetchSingle(url: url)
         guard cached, let img = loadFromDisk(url: url) else { return }
-        await MainActor.run { uiImage = img }
+        await show(img)
+    }
+
+    @MainActor
+    private func show(_ img: UIImage) {
+        withAnimation(fadeIn ? .easeIn(duration: 0.35) : nil) { uiImage = img }
     }
 
     /// Synchronous disk read – safe to call from background threads.

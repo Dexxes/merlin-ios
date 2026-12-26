@@ -81,7 +81,7 @@ struct ArticleCardView: View {
                     Group {
                         if let imgStr = article.imageUrl, !imgStr.isEmpty,
                            let imgUrl = URL(string: imgStr) {
-                            CachedAsyncImage(url: imgUrl) { img in
+                            CachedAsyncImage(url: imgUrl, fadeIn: true) { img in
                                 img.scaledToFill()
                                     .invertedInDarkMode(article.hasBlackLogoImage)
                             } placeholder: {
