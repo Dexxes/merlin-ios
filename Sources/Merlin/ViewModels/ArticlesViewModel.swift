@@ -716,8 +716,8 @@ final class ArticlesViewModel {
     // MARK: – Add
 
     @discardableResult
-    func addArticle(url: String, tagIds: [Int] = []) async throws -> Article {
-        let article = try await MerlinAPI.shared.createArticle(url: url, tagIds: tagIds)
+    func addArticle(url: String, tagIds: [Int] = [], checkSupport: Bool = true) async throws -> Article {
+        let article = try await MerlinAPI.shared.createArticle(url: url, tagIds: tagIds, checkSupport: checkSupport)
         articles.insert(article, at: 0)
         newArticlesRevision += 1
         // Kategorie steht erst nach der (async) Extraktion fest - optimistisch als

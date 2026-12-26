@@ -20,6 +20,7 @@ enum MerlinAPIError: LocalizedError {
     /// bewusst NICHT über `.unauthorized` gemappt, da dessen Meldung ("Check username and app
     /// password") sich auf die Merlin-Zugangsdaten selbst bezieht und hier irreführend wäre.
     case siteCredentialLoginFailed(message: String, reason: String?)
+    case unsupportedSite(domain: String)
     case unknown
 
     var errorDescription: String? {
@@ -32,6 +33,8 @@ enum MerlinAPIError: LocalizedError {
             return String(format: L("api.error.decodingFailed"), Self.describe(e), body)
         case .networkError(let e): return String(format: L("api.error.network"), e.localizedDescription)
         case .siteCredentialLoginFailed(let message, _): return message
+        case .unsupportedSite(let domain):
+            return String(format: L("articleReader.unsupportedSiteBanner.message"), domain)
         case .unknown:             return L("api.error.unknown")
         }
     }
@@ -228,6 +231,13 @@ actor MerlinAPI {
         case 200...299: return data
         case 401:       throw MerlinAPIError.unauthorized
         case 404:       throw MerlinAPIError.notFound
+        case 422:
+            if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               json["error"] as? String == "unsupported_site",
+               let domain = json["domain"] as? String {
+                throw MerlinAPIError.unsupportedSite(domain: domain)
+            }
+            throw MerlinAPIError.serverError(http.statusCode)
         default:        throw MerlinAPIError.serverError(http.statusCode)
         }
     }
@@ -273,9 +283,20 @@ actor MerlinAPI {
         return try await perform(req)
     }
 
-    func createArticle(url: String, tagIds: [Int] = []) async throws -> Article {
+    /// Wirft `.unsupportedSite`, wenn der Server die Domain als nicht abrufbar
+    /// führt. Scheitert der Abruf der Liste, prüft der Server beim Speichern.
+    func assertSupported(_ url: String) async throws {
+        guard let data = try? await performRaw(makeRequest("/unsupported-sites")),
+              let domain = UnsupportedSites.match(url, listResponse: data) else { return }
+        throw MerlinAPIError.unsupportedSite(domain: domain)
+    }
+
+    /// `checkSupport: false` nur, um einen vorhandenen Artikel neu anzulegen.
+    func createArticle(url: String, tagIds: [Int] = [], checkSupport: Bool = true) async throws -> Article {
+        if checkSupport { try await assertSupported(url) }
         var req = try makeRequest("/articles", method: "POST")
         var body: [String: Any] = ["url": url]
+        if checkSupport { body["rejectUnsupported"] = true }
         if !tagIds.isEmpty { body["tagIds"] = tagIds }
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         return try await perform(req)

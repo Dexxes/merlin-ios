@@ -1156,6 +1156,11 @@ class ShareViewController: UIViewController {
             showSavingMode()
         }
         Task {
+            // An unsupported site is reported before anything is created.
+            if !hasFiles, let domain = await unsupportedDomain(of: url) {
+                showError(String(format: L("articleReader.unsupportedSiteBanner.message"), domain))
+                return
+            }
             // Resolve typed names → IDs (create if necessary)
             let newIds = newNames.isEmpty ? [] : await resolveTagIds(for: newNames)
             // Merge with chip-selected IDs; dedup
@@ -1366,6 +1371,13 @@ class ShareViewController: UIViewController {
 
     // MARK: – API call
 
+    /// nil if the list cannot be loaded; the server still rejects the save then.
+    private func unsupportedDomain(of urlString: String) async -> String? {
+        guard let listURL = URL(string: "\(storedURL)\(apiPrefix)/unsupported-sites"),
+              let (data, _) = try? await URLSession.shared.data(for: authorizedRequest(listURL)) else { return nil }
+        return UnsupportedSites.match(urlString, listResponse: data)
+    }
+
     private func saveURL(_ urlString: String, tagIds: [Int] = [], remindAt: Date? = nil) async {
         // Build URL; append tagIds as query params (tagIds[]=1&tagIds[]=2) so they
         // are always readable via getParam() regardless of Nextcloud version.
@@ -1378,7 +1390,8 @@ class ShareViewController: UIViewController {
         guard let apiURL = components.url else {
             showError(L("share.result.errorInvalidUrl")); return
         }
-        guard let body = try? JSONSerialization.data(withJSONObject: ["url": urlString]) else {
+        let payload: [String: Any] = ["url": urlString, "rejectUnsupported": true]
+        guard let body = try? JSONSerialization.data(withJSONObject: payload) else {
             showError(L("share.result.errorEncode")); return
         }
 
@@ -1411,7 +1424,12 @@ class ShareViewController: UIViewController {
             default:
                 // Try to surface the server's own error description to aid diagnosis.
                 var detail = ""
-                if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+                if json?["error"] as? String == "unsupported_site", let domain = json?["domain"] as? String {
+                    showError(String(format: L("articleReader.unsupportedSiteBanner.message"), domain))
+                    return
+                }
+                if let json,
                    let msg = json["error"] as? String, !msg.isEmpty {
                     detail = "\n\(msg)"
                 }
