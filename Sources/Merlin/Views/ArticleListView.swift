@@ -28,6 +28,11 @@ struct ArticleListView: View {
     @State private var showRetentionNotice = false
     // Schwebende Bedienelemente (CardViewChrome.swift), Karten- und Listenansicht.
     @State private var chromeVisible = true
+    /// Nach-oben-Knopf unten rechts, sobald weiter als `scrollToTopThreshold` gescrollt.
+    @State private var showScrollToTop = false
+    private let scrollToTopThreshold: CGFloat = 300
+    /// UIScrollView der sichtbaren Liste, um ihren Schwung stoppen zu können.
+    @State private var listScrollView = ScrollViewHolder()
     /// Scroll-Position, ab der die nächste Richtungsänderung zählt.
     @State private var chromeAnchorOffset: CGFloat = 0
     @State private var isCardSearchActive = false
@@ -83,6 +88,8 @@ struct ArticleListView: View {
             }
             .onChange(of: isCardView) { _, _ in
                 showChrome()
+                // Die neue Ansicht beginnt oben und meldet das nicht von selbst.
+                showScrollToTop = false
                 closeCardSearch()
             }
             .onChange(of: scenePhase) { old, new in
@@ -426,6 +433,7 @@ struct ArticleListView: View {
         // .refreshable in Kombination mit .searchable (Ladeindikator sprang
         // über die Suchleiste). Mit echten, mehreren List-Zeilen pro Artikel
         // – wie in articleList – verhält sich der Refresh-Control korrekt.
+        ScrollViewReader { scrollProxy in
         List {
             ForEach(viewModel.filteredArticles) { article in
                 ArticleCardView(
@@ -442,6 +450,7 @@ struct ArticleListView: View {
                 )
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
+                .background(ScrollViewGrabber(holder: listScrollView))
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
@@ -502,6 +511,10 @@ struct ArticleListView: View {
         }
         .animation(.easeInOut(duration: 0.2), value: viewModel.isLoading)
         .background(Color(.systemGroupedBackground))
+        .overlay(alignment: .bottomTrailing) {
+            scrollToTopButton(scrollProxy)
+        }
+        }
     }
 
     // MARK: Schwebende Bedienelemente (Karten- und Listenansicht)
@@ -667,6 +680,35 @@ struct ArticleListView: View {
         .allowsHitTesting(chromeVisible || isCardSearchActive)
     }
 
+    /// Schwebt unten rechts; steht über der unteren Leiste, solange diese
+    /// sichtbar ist, weil daneben auf dem iPhone kein Platz ist.
+    @ViewBuilder
+    private func scrollToTopButton(_ proxy: ScrollViewProxy) -> some View {
+        if showScrollToTop, !cardSearchFocused {
+            Button {
+                guard let firstId = viewModel.filteredArticles.first?.id else { return }
+                // Solange die Liste noch ausrollt, verpufft scrollTo: erst anhalten,
+                // dann im nächsten Durchlauf nach oben scrollen.
+                listScrollView.scrollView?.stopScrollingAndZooming()
+                DispatchQueue.main.async {
+                    withAnimation { proxy.scrollTo(firstId, anchor: .top) }
+                }
+            } label: {
+                Image(systemName: "arrow.up")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .floatingGlassCircle()
+            .accessibilityLabel(L("articleList.scrollToTop"))
+            .padding(.trailing, 16)
+            .padding(.bottom, chromeVisible ? 64 : 8)
+            .transition(.scale.combined(with: .opacity))
+        }
+    }
+
     private var chromeDivider: some View {
         Rectangle()
             .fill(Color.secondary.opacity(0.35))
@@ -707,6 +749,10 @@ struct ArticleListView: View {
     /// wieder ein. Erst nach 24 pt in die neue Richtung, damit kleine
     /// Zitterbewegungen nichts auslösen; ganz oben sind sie immer sichtbar.
     private func updateChromeVisibility(offset: CGFloat) {
+        let isFarDown = offset > scrollToTopThreshold
+        if isFarDown != showScrollToTop {
+            withAnimation(.easeInOut(duration: 0.2)) { showScrollToTop = isFarDown }
+        }
         if offset <= 10 {
             chromeAnchorOffset = offset
             showChrome()
@@ -730,6 +776,7 @@ struct ArticleListView: View {
     }
 
     private var articleList: some View {
+        ScrollViewReader { scrollProxy in
         List {
             ForEach(viewModel.filteredArticles) { article in
                 Button {
@@ -750,6 +797,7 @@ struct ArticleListView: View {
                     )
                 }
                 .buttonStyle(.plain)
+                .background(ScrollViewGrabber(holder: listScrollView))
                 .onAppear { viewModel.loadMoreIfNeeded(currentItem: article) }
             }
             loadMoreFooter
@@ -765,6 +813,10 @@ struct ArticleListView: View {
             updateChromeVisibility(offset: offset)
         }
         .refreshable { await viewModel.load() }
+        .overlay(alignment: .bottomTrailing) {
+            scrollToTopButton(scrollProxy)
+        }
+        }
     }
 
     /// Letzte Zeile der Card- und Listenansicht, solange der Server ältere
