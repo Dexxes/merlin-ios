@@ -11,6 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "Read from here": select a word in an article and tap the new button next to
   "Quote card" to have it read aloud from that word on. Needs a server with the
   matching merlin-nextcloud change; older servers start at the beginning.
+- Rename tags: long-press a tag in the tag list and choose "Rename…".
+- "Hide archived" as the first item of the gear menu while a tag is open. It
+  replaces the eye button there, and the choice is remembered.
+- The full-screen image viewer shows the image caption and credit. Long captions
+  are shortened; tap to read them in full. Tap the image to hide the caption
+  and the other controls.
+- The full-screen image viewer uses the whole screen height, also under the
+  status bar and home indicator. A zoomed image can no longer be dragged off
+  the screen.
 - Reminders right in the share sheet, with quick choices (this evening, tomorrow,
   weekend, next week, own date and time). The reminder sheet in the reader offers
   the same choices; their times are set in Settings.

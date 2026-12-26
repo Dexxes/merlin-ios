@@ -460,6 +460,8 @@ struct ArticleListView: View {
                 .listRowBackground(Color.clear)
         }
         .listStyle(.plain)
+        // Neue Karten nach einer Aktualisierung einschieben, die übrigen rücken nach.
+        .animation(.easeInOut(duration: 0.4), value: viewModel.newArticlesRevision)
         .scrollContentBackground(.hidden)
         // Platz für die schwebenden Knöpfe oben und die Leiste unten.
         .contentMargins(.top, 52, for: .scrollContent)
@@ -519,26 +521,11 @@ struct ArticleListView: View {
 
     // MARK: Schwebende Bedienelemente (Karten- und Listenansicht)
 
-    /// Filter-Knopf links; früher in der Navigationsleiste.
-    private func tagFilterTapped() {
-        // In der Einzel-Tag-Ansicht übernimmt derselbe Button die
-        // Archiv-Sichtbarkeit für diesen Tag statt des Tag-Filter-Sheets
-        // (das dort keinen Sinn ergibt, da bereits auf einen Tag gefiltert ist).
-        if viewModel.selectedTagId != nil {
-            viewModel.showArchivedInTagView.toggle()
-            Task { await viewModel.load() }
-        } else {
-            showTagFilter = true
-        }
-    }
-
     private var tagFilterIcon: some View {
         ZStack(alignment: .topTrailing) {
-            Image(systemName: viewModel.selectedTagId != nil
-                  ? (viewModel.showArchivedInTagView ? "eye" : "eye.slash")
-                  : "eye.slash")
+            Image(systemName: "eye.slash")
                 .font(.system(size: 16))
-            if viewModel.selectedTagId == nil, !viewModel.excludedTagIds.isEmpty {
+            if !viewModel.excludedTagIds.isEmpty {
                 Text("\(viewModel.excludedTagIds.count)")
                     .font(.system(size: 9, weight: .bold))
                     .foregroundStyle(.white)
@@ -547,6 +534,19 @@ struct ArticleListView: View {
                     .background(.blue, in: Capsule())
                     .offset(x: 8, y: -6)
             }
+        }
+    }
+
+    /// „Archivierte ausblenden“: erster Punkt im Zahnrad-Menü der Tag-Ansicht.
+    private var hideArchivedToggle: some View {
+        Toggle(isOn: Binding(
+            get: { !viewModel.showArchivedInTagView },
+            set: { hide in
+                viewModel.showArchivedInTagView = !hide
+                Task { await viewModel.load() }
+            }
+        )) {
+            Label(L("articleList.hideArchived"), systemImage: "eye.slash")
         }
     }
 
@@ -592,13 +592,17 @@ struct ArticleListView: View {
                 // Seitenmenü. Das Zahnrad öffnet ein Menü, weil auch
                 // Ansichtswechsel und App-Tour aus dem Seitenmenü hier landen.
                 HStack(spacing: 0) {
-                    Button { tagFilterTapped() } label: {
-                        tagFilterIcon
-                            .frame(width: 46, height: 44)
-                            .contentShape(Rectangle())
-                    }
+                    // In der Einzel-Tag-Ansicht ergibt der Tag-Filter keinen
+                    // Sinn; dort steht „Archivierte ausblenden“ im Zahnrad-Menü.
+                    if viewModel.selectedTagId == nil {
+                        Button { showTagFilter = true } label: {
+                            tagFilterIcon
+                                .frame(width: 46, height: 44)
+                                .contentShape(Rectangle())
+                        }
 
-                    chromeDivider
+                        chromeDivider
+                    }
 
                     Button { showReminders = true } label: {
                         Image(systemName: "bell")
@@ -611,6 +615,9 @@ struct ArticleListView: View {
                     chromeDivider
 
                     Menu {
+                        if viewModel.selectedTagId != nil {
+                            hideArchivedToggle
+                        }
                         Button { showSettings = true } label: {
                             Label(L("common.settings"), systemImage: "gearshape")
                         }

@@ -42,6 +42,7 @@
 "articleList.emptyState.favoritesMessage" = "Noch keine Favoriten. Markiere Artikel mit einem Stern, um sie hier zu finden.";
 "articleList.emptyState.filesMessage" = "Noch keine Dateien. Teile Bilder, PDFs oder andere Dateien vom Handy mit Merlin, um sie hier zu finden.";
 "articleList.emptyState.refreshButton" = "Aktualisieren";
+"articleList.hideArchived" = "Archivierte ausblenden";
 "articleList.loadMore.retryButton" = "Ältere Artikel laden";
 "articleList.emptyState.taggedMessage" = "Keine Artikel mit Tag \"%@\".";
 "articleList.emptyState.title" = "Noch nichts hier";
@@ -304,6 +305,9 @@
 "navigationMenu.listView" = "Listenansicht";
 "navigationMenu.mediaTypePicker" = "Medienart";
 "navigationMenu.moveTag" = "Verschieben nach…";
+"navigationMenu.renameTag.nameExists" = "Es gibt schon einen Tag mit diesem Namen.";
+"navigationMenu.renameTag.title" = "Tag umbenennen";
+"navigationMenu.renameTagAction" = "Umbenennen…";
 "navigationMenu.tab.audio" = "Audio";
 "navigationMenu.tab.files" = "Dateien";
 "navigationMenu.tab.text" = "Text";

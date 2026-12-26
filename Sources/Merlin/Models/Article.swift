@@ -275,6 +275,7 @@ struct Article: Identifiable, Codable, Equatable {
         lhs.requiresLoginDomain == rhs.requiresLoginDomain &&
         lhs.isPaywalled == rhs.isPaywalled &&
         lhs.unsupportedSiteDomain == rhs.unsupportedSiteDomain &&
-        lhs.tags.map(\.id).sorted() == rhs.tags.map(\.id).sorted()
+        // Ganze Tags, damit die Zeile auch nach dem Umbenennen neu rendert.
+        lhs.tags.sorted { $0.id < $1.id } == rhs.tags.sorted { $0.id < $1.id }
     }
 }

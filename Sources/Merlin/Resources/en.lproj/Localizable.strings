@@ -42,6 +42,7 @@
 "articleList.emptyState.favoritesMessage" = "No favorites yet. Star articles to find them here.";
 "articleList.emptyState.filesMessage" = "No files yet. Share images, PDFs or other files from your phone to Merlin to find them here.";
 "articleList.emptyState.refreshButton" = "Refresh";
+"articleList.hideArchived" = "Hide archived";
 "articleList.loadMore.retryButton" = "Load older articles";
 "articleList.emptyState.taggedMessage" = "No articles tagged \"%@\".";
 "articleList.emptyState.title" = "Nothing here yet";
@@ -304,6 +305,9 @@
 "navigationMenu.listView" = "List View";
 "navigationMenu.mediaTypePicker" = "Media type";
 "navigationMenu.moveTag" = "Move to…";
+"navigationMenu.renameTag.nameExists" = "A tag with this name already exists.";
+"navigationMenu.renameTag.title" = "Rename tag";
+"navigationMenu.renameTagAction" = "Rename…";
 "navigationMenu.tab.audio" = "Audio";
 "navigationMenu.tab.files" = "Files";
 "navigationMenu.tab.text" = "Text";

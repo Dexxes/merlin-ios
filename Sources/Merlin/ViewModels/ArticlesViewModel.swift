@@ -236,6 +236,9 @@ final class ArticlesViewModel {
     private(set) var isOffline = false
 
     var articles: [Article] = []
+    /// Zählt Aktualisierungen, die neue Artikel in die offene Ansicht bringen;
+    /// die Kartenansicht schiebt sie dann animiert ein.
+    private(set) var newArticlesRevision = 0
     var selectedFilter: ArticleFilter = PreferencesStore.shared.defaultFilter
     var searchQuery: String = ""
     var isLoading = false
@@ -429,6 +432,10 @@ final class ArticlesViewModel {
             let result  = try await task.value
             let fetched = result.page.articles
             counts      = result.counts
+            if loadedViewKey == viewKey, !articles.isEmpty {
+                let known = Set(articles.map(\.id))
+                if fetched.contains(where: { !known.contains($0.id) }) { newArticlesRevision += 1 }
+            }
             articles    = fetched
             isOffline   = false
             rawOffset       = result.page.rawCount
@@ -587,10 +594,13 @@ final class ArticlesViewModel {
     var selectedTagId: Int? = nil
 
     /// Blendet archivierte Artikel innerhalb der Einzel-Tag-Ansicht ein/aus
-    /// (Toggle über den Augen-Button in `ArticleListView`, siehe dort).
-    /// Startzustand `true` wie in merlin-nextcloud: Ein Tag zeigt alle seine
-    /// Artikel, archivierte sind in Zeile/Karte markiert und abgeblendet.
-    var showArchivedInTagView: Bool = true
+    /// (Menüpunkt „Archivierte ausblenden“ im Zahnrad-Menü der
+    /// `ArticleListView`). Standard `true` wie in merlin-nextcloud: Ein Tag
+    /// zeigt alle seine Artikel, archivierte sind in Zeile/Karte markiert und
+    /// abgeblendet. Die Wahl bleibt über Tag-Wechsel und Neustarts erhalten.
+    var showArchivedInTagView: Bool = !PreferencesStore.shared.hideArchivedInTagView {
+        didSet { PreferencesStore.shared.hideArchivedInTagView = !showArchivedInTagView }
+    }
 
     var selectedTagName: String? {
         guard let id = selectedTagId else { return nil }
@@ -636,6 +646,38 @@ final class ArticlesViewModel {
         if selectedTagId != nil { await load() }
     }
 
+    /// Benennt einen Tag um und zieht den neuen Namen in Tag-Liste, geladenen
+    /// Artikeln und Offline-Cache nach. Tag-Namen sind im ganzen Baum
+    /// eindeutig: Ein schon vorhandener Name wird vorab abgelehnt. Liefert die
+    /// Fehlermeldung für den Alert, `nil` bei Erfolg. Kein Offline-Queueing.
+    func renameTag(_ tag: Tag, to name: String) async -> String? {
+        let newName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !newName.isEmpty, newName != tag.name else { return nil }
+        if allTags.contains(where: { $0.id != tag.id && $0.name.caseInsensitiveCompare(newName) == .orderedSame }) {
+            return L("navigationMenu.renameTag.nameExists")
+        }
+        let finalName: String
+        do {
+            finalName = try await MerlinAPI.shared.renameTag(id: tag.id, name: newName).name
+        } catch {
+            return error.localizedDescription
+        }
+
+        if let index = allTags.firstIndex(where: { $0.id == tag.id }) {
+            allTags[index].name = finalName
+        }
+        var changed: [Article] = []
+        for index in articles.indices {
+            guard let tagIndex = articles[index].tags.firstIndex(where: { $0.id == tag.id }) else { continue }
+            articles[index].tags[tagIndex].name = finalName
+            changed.append(articles[index])
+        }
+        if !changed.isEmpty {
+            await ArticleCacheService.shared.upsert(changed)
+        }
+        return nil
+    }
+
     /// Löscht einen Tag (samt Unter-Tags) auf dem Server und entfernt ihn
     /// anschließend lokal: aus der Tag-Liste, dem Tag-Filter und von allen
     /// geladenen Artikeln. War der Tag gerade geöffnet, geht es zurück zur
@@ -668,7 +710,6 @@ final class ArticlesViewModel {
 
     func selectTag(_ tagId: Int?) async {
         selectedTagId = tagId
-        showArchivedInTagView = true // frischer Start pro Tag/Tag-Wechsel
         await load()
     }
 
@@ -678,6 +719,7 @@ final class ArticlesViewModel {
     func addArticle(url: String, tagIds: [Int] = []) async throws -> Article {
         let article = try await MerlinAPI.shared.createArticle(url: url, tagIds: tagIds)
         articles.insert(article, at: 0)
+        newArticlesRevision += 1
         // Kategorie steht erst nach der (async) Extraktion fest - optimistisch als
         // Seite zählen, der nächste Server-Fetch korrigiert bei Bedarf.
         counts.pages.total += 1

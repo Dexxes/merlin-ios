@@ -7,6 +7,8 @@ struct LightboxState: Identifiable {
     let id = UUID()
     let initialIndex: Int
     let imageURLs: [String]
+    /// Bildunterschrift je Bild (parallel zu `imageURLs`, leer = keine).
+    var captions: [String] = []
 }
 
 // MARK: – Full-screen image viewer
@@ -16,10 +18,13 @@ struct ImageLightboxView: View {
     let state: LightboxState
     let onDismiss: () -> Void
 
-    private static let multiplier = 500
+    private static let multiplier = 50
     private var totalPages: Int { state.imageURLs.count * Self.multiplier * 2 }
 
-    @State private var currentPage:  Int
+    @State private var scrollPage:   Int?
+    private var currentPage: Int {
+        scrollPage ?? state.initialIndex + state.imageURLs.count * Self.multiplier
+    }
     @State private var dragOffset:   CGFloat = 0
     /// Tracks whether the currently visible page is zoomed in, so the dismiss
     /// gesture can be blocked while the image is zoomed. Only updated when the
@@ -33,14 +38,26 @@ struct ImageLightboxView: View {
     @State private var liveTextLoading = false
     @State private var liveTextMessage: String?
 
+    /// Lange Bildunterschriften sind gekürzt; Antippen zeigt sie ganz.
+    @State private var captionExpanded = false
+    /// Antippen des Bildes blendet Bildunterschrift, Zähler und Live-Text-Knopf
+    /// aus und wieder ein.
+    @State private var controlsHidden = false
+    /// Größe der eingepassten Bilder je URL, für die Position der Unterschrift.
+    @State private var imageSizes: [String: CGSize] = [:]
+
     init(state: LightboxState, onDismiss: @escaping () -> Void) {
         self.state     = state
         self.onDismiss = onDismiss
-        _currentPage   = State(initialValue: state.initialIndex
+        _scrollPage    = State(initialValue: state.initialIndex
                                            + state.imageURLs.count * Self.multiplier)
     }
 
     private var visibleIndex: Int { currentPage % state.imageURLs.count }
+
+    private var visibleCaption: String {
+        state.captions.indices.contains(visibleIndex) ? state.captions[visibleIndex] : ""
+    }
 
     private var backdropOpacity: Double {
         isZoomed ? 1.0 : max(0.15, 1.0 - Double(abs(dragOffset)) / 320)
@@ -54,22 +71,36 @@ struct ImageLightboxView: View {
                 .opacity(backdropOpacity)
 
             // ── Horizontal image pager ────────────────────────────────────────
-            TabView(selection: $currentPage) {
-                ForEach(0 ..< totalPages, id: \.self) { page in
-                    ZoomableImageView(
-                        urlString: state.imageURLs[page % state.imageURLs.count],
-                        onZoomChange: { zoomed in
-                            // Only track zoom state for the visible page
-                            if page == currentPage { isZoomed = zoomed }
+            // Paging-ScrollView statt TabView: deren Seiten halten sich auch mit
+            // ignoresSafeArea an die Safe Area (schwarze Ränder im Querformat).
+            GeometryReader { geo in
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: 0) {
+                        ForEach(0 ..< totalPages, id: \.self) { page in
+                            ZoomableImageView(
+                                urlString: state.imageURLs[page % state.imageURLs.count],
+                                onZoomChange: { zoomed in
+                                    // Only track zoom state for the visible page
+                                    if page == currentPage { isZoomed = zoomed }
+                                },
+                                onImageSize: { size in
+                                    imageSizes[state.imageURLs[page % state.imageURLs.count]] = size
+                                },
+                                onTap: { controlsHidden.toggle() }
+                            )
+                            .frame(width: geo.size.width, height: geo.size.height)
+                            .clipped()
                         }
-                    )
-                    // Disable the TabView's backing UIScrollView while zoomed
-                    // so horizontal swipes pan the image instead of changing pages.
-                    .background(TabViewScrollEnabler(isEnabled: !isZoomed))
-                    .tag(page)
+                    }
+                    .scrollTargetLayout()
                 }
+                .scrollTargetBehavior(.paging)
+                .scrollPosition(id: $scrollPage)
+                .scrollIndicators(.hidden)
+                // While zoomed, horizontal swipes pan the image instead of changing pages.
+                .scrollDisabled(isZoomed)
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
+            .ignoresSafeArea()
             .offset(y: dragOffset)
             .scaleEffect(isZoomed ? 1.0 : max(0.88, 1.0 - abs(dragOffset) / 1_200))
             .animation(.interactiveSpring(), value: dragOffset)
@@ -77,6 +108,22 @@ struct ImageLightboxView: View {
             .onChange(of: currentPage) {
                 isZoomed = false
                 liveText = nil
+                captionExpanded = false
+            }
+
+            // ── Caption (unter den Knöpfen, damit diese antippbar bleiben) ───
+            if !visibleCaption.isEmpty && liveText == nil {
+                let shown = !controlsHidden && !isZoomed && liveTextMessage == nil
+                LightboxCaption(
+                    text: visibleCaption,
+                    imageHeight: imageSizes[state.imageURLs[visibleIndex]]?.height,
+                    hasCounter: state.imageURLs.count > 1,
+                    expanded: $captionExpanded
+                )
+                .offset(y: dragOffset)
+                .opacity(shown ? backdropOpacity : 0)
+                .allowsHitTesting(shown)
+                .animation(.easeInOut(duration: 0.25), value: shown)
             }
 
             if let liveText {
@@ -146,6 +193,9 @@ struct ImageLightboxView: View {
                         .padding(.bottom, 24)
                     }
                 }
+                .opacity(controlsHidden ? 0 : 1)
+                .allowsHitTesting(!controlsHidden)
+                .animation(.easeInOut(duration: 0.25), value: controlsHidden)
             }
 
             if let liveTextMessage {
@@ -171,6 +221,9 @@ struct ImageLightboxView: View {
                         .foregroundStyle(.white.opacity(0.7))
                         .padding(.bottom, 28)
                 }
+                .opacity(controlsHidden ? 0 : 1)
+                .allowsHitTesting(false)
+                .animation(.easeInOut(duration: 0.25), value: controlsHidden)
             }
         }
         // Vertical drag → dismiss; blocked while image is zoomed
@@ -243,12 +296,71 @@ struct ImageLightboxView: View {
     }
 }
 
+// MARK: – Caption
+
+/// Hochformat: direkt unter dem Bild (reicht der Platz nicht, unten über dem Bild).
+/// Querformat: ganz unten, zentriert.
+private struct LightboxCaption: View {
+
+    let text: String
+    let imageHeight: CGFloat?
+    let hasCounter: Bool
+    @Binding var expanded: Bool
+
+    @State private var height: CGFloat = 0
+
+    var body: some View {
+        GeometryReader { geo in
+            let landscape = geo.size.width > geo.size.height
+            if let top = textTop(in: geo.size) {
+                ZStack(alignment: .top) {
+                    // Verlauf von knapp über der Textoberkante bis zur Unterkante.
+                    LinearGradient(colors: [.clear, .black.opacity(0.85)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: max(0, geo.size.height - top + 24))
+                        .offset(y: top - 24)
+                        .allowsHitTesting(false)
+
+                    Text(text)
+                        .font(.footnote)
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.8), radius: 2)
+                        .lineLimit(expanded ? nil : 4)
+                        .multilineTextAlignment(landscape ? .center : .leading)
+                        .frame(maxWidth: .infinity, alignment: landscape ? .center : .leading)
+                        // Quer: Platz für den Live-Text-Knopf rechts, links gleich viel.
+                        .padding(.horizontal, landscape ? 100 : 24)
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 }
+                        .contentShape(Rectangle())
+                        .onTapGesture { expanded.toggle() }
+                        .offset(y: top)
+                }
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+            }
+        }
+        .ignoresSafeArea()
+    }
+
+    private func textTop(in size: CGSize) -> CGFloat? {
+        if size.width > size.height {
+            return max(0, size.height - height - (hasCounter ? 76 : 20))
+        }
+        guard let imageHeight else { return nil }
+        // Unterkante des mittig eingepassten Bildes, aber über Zähler und Knopf.
+        let below = (size.height + imageHeight) / 2 + 12
+        let lowest = size.height - 110 - height
+        return max(0, min(below, lowest))
+    }
+}
+
 // MARK: – Zoomable image cell
 
 private struct ZoomableImageView: View {
 
     let urlString: String
     var onZoomChange: (Bool) -> Void = { _ in }
+    var onImageSize: (CGSize) -> Void = { _ in }
+    var onTap: () -> Void = {}
 
     /// Scale committed after each gesture ends.
     @State private var committedScale: CGFloat = 1.0
@@ -267,6 +379,10 @@ private struct ZoomableImageView: View {
     /// a live pinch, which is what made zooming back out feel choppy.
     @State private var reportedZoomed = false
 
+    /// Eingepasste Bildgröße und Größe der Seite, um das Verschieben zu begrenzen.
+    @State private var imageSize: CGSize = .zero
+    @State private var pageSize: CGSize = .zero
+
     private let maxScale: CGFloat = 5.0
 
     /// Effective scale applied to the image every frame. Kept free of side
@@ -277,9 +393,20 @@ private struct ZoomableImageView: View {
     /// Effective offset applied to the image every frame.
     private var liveOffset: CGSize {
         guard liveScale > 1.05 else { return .zero }
-        return CGSize(
+        return clamped(CGSize(
             width:  committedOffset.width  + panDelta.width,
             height: committedOffset.height + panDelta.height
+        ), scale: liveScale)
+    }
+
+    /// Das vergrößerte Bild bleibt bildschirmfüllend: seine Kanten lassen sich
+    /// höchstens bis an den Rand ziehen, kleinere Seiten bleiben mittig.
+    private func clamped(_ offset: CGSize, scale: CGFloat) -> CGSize {
+        let maxX = max(0, (imageSize.width  * scale - pageSize.width)  / 2)
+        let maxY = max(0, (imageSize.height * scale - pageSize.height) / 2)
+        return CGSize(
+            width:  min(maxX, max(-maxX, offset.width)),
+            height: min(maxY, max(-maxY, offset.height))
         )
     }
 
@@ -296,7 +423,15 @@ private struct ZoomableImageView: View {
                     img
                         .resizable()
                         .scaledToFit()
+                        .onGeometryChange(for: CGSize.self, of: { $0.size }) { size in
+                            imageSize = size
+                            onImageSize(size)
+                        }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .onGeometryChange(for: CGSize.self, of: { $0.size }) { size in
+                            pageSize = size
+                            committedOffset = clamped(committedOffset, scale: committedScale)
+                        }
                         .scaleEffect(liveScale)
                         .offset(liveOffset)
                         // Pinch to zoom — @GestureState drives liveScale directly,
@@ -315,6 +450,7 @@ private struct ZoomableImageView: View {
                                         withAnimation(.spring(response: 0.3)) { resetZoom() }
                                     } else {
                                         committedScale = next
+                                        committedOffset = clamped(committedOffset, scale: next)
                                         reportZoom(next)
                                     }
                                 }
@@ -328,11 +464,13 @@ private struct ZoomableImageView: View {
                                 }
                                 .onEnded { value in
                                     guard committedScale > 1.05 else { return }
-                                    committedOffset = CGSize(
+                                    committedOffset = clamped(CGSize(
                                         width:  committedOffset.width  + value.translation.width,
                                         height: committedOffset.height + value.translation.height
-                                    )
-                                }
+                                    ), scale: committedScale)
+                                },
+                            // Erst gezoomt aktiv, sonst bremst die Geste das Blättern.
+                            including: committedScale > 1.05 ? .all : .subviews
                         )
                         // Double-tap: toggle between 2.5× and reset
                         .onTapGesture(count: 2) {
@@ -345,6 +483,8 @@ private struct ZoomableImageView: View {
                                 }
                             }
                         }
+                        // Einfacher Tipp (nach dem Doppeltipp deklariert, wartet auf ihn)
+                        .onTapGesture { onTap() }
 
                 case .failure:
                     Image(systemName: "photo.slash")
@@ -371,30 +511,5 @@ private struct ZoomableImageView: View {
         guard zoomed != reportedZoomed else { return }
         reportedZoomed = zoomed
         onZoomChange(zoomed)
-    }
-}
-
-// MARK: – TabView paging lock
-
-/// Placed as .background() on each TabView page.
-/// Traverses up the UIView hierarchy to find the UIScrollView that backs
-/// UIPageViewController and toggles isScrollEnabled — blocking horizontal
-/// page swipes while an image is zoomed in.
-private struct TabViewScrollEnabler: UIViewRepresentable {
-    let isEnabled: Bool
-
-    func makeUIView(context: Context) -> UIView { UIView() }
-
-    func updateUIView(_ uiView: UIView, context: Context) {
-        DispatchQueue.main.async {
-            var v: UIView? = uiView.superview
-            while let current = v {
-                if let sv = current as? UIScrollView {
-                    if sv.isScrollEnabled != isEnabled { sv.isScrollEnabled = isEnabled }
-                    return
-                }
-                v = current.superview
-            }
-        }
     }
 }
