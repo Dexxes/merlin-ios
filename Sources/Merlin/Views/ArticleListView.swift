@@ -31,6 +31,8 @@ struct ArticleListView: View {
     /// Nach-oben-Knopf unten rechts, sobald weiter als `scrollToTopThreshold` gescrollt.
     @State private var showScrollToTop = false
     private let scrollToTopThreshold: CGFloat = 300
+    /// UIScrollView der sichtbaren Liste, um ihren Schwung stoppen zu können.
+    @State private var listScrollView = ScrollViewHolder()
     /// Scroll-Position, ab der die nächste Richtungsänderung zählt.
     @State private var chromeAnchorOffset: CGFloat = 0
     @State private var isCardSearchActive = false
@@ -448,6 +450,7 @@ struct ArticleListView: View {
                 )
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
+                .background(ScrollViewGrabber(holder: listScrollView))
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
@@ -684,7 +687,12 @@ struct ArticleListView: View {
         if showScrollToTop, !cardSearchFocused {
             Button {
                 guard let firstId = viewModel.filteredArticles.first?.id else { return }
-                withAnimation { proxy.scrollTo(firstId, anchor: .top) }
+                // Solange die Liste noch ausrollt, verpufft scrollTo: erst anhalten,
+                // dann im nächsten Durchlauf nach oben scrollen.
+                listScrollView.scrollView?.stopScrollingAndZooming()
+                DispatchQueue.main.async {
+                    withAnimation { proxy.scrollTo(firstId, anchor: .top) }
+                }
             } label: {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 18, weight: .semibold))
@@ -789,6 +797,7 @@ struct ArticleListView: View {
                     )
                 }
                 .buttonStyle(.plain)
+                .background(ScrollViewGrabber(holder: listScrollView))
                 .onAppear { viewModel.loadMoreIfNeeded(currentItem: article) }
             }
             loadMoreFooter

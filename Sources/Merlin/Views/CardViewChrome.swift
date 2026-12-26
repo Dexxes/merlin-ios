@@ -19,6 +19,41 @@ enum LiveTourAnchors {
     static var plusButton: CGRect?
 }
 
+// MARK: – Zugriff auf die UIScrollView der Liste
+
+/// SwiftUI bietet keinen Weg, das Ausrollen einer `List` anzuhalten; dafür
+/// braucht es die UIScrollView darunter.
+@MainActor
+final class ScrollViewHolder {
+    weak var scrollView: UIScrollView?
+}
+
+/// Unsichtbarer Zeilenhintergrund, der die umgebende UIScrollView meldet.
+struct ScrollViewGrabber: UIViewRepresentable {
+    let holder: ScrollViewHolder
+
+    func makeUIView(context: Context) -> Probe {
+        let view = Probe()
+        view.holder = holder
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ uiView: Probe, context: Context) {}
+
+    final class Probe: UIView {
+        var holder: ScrollViewHolder?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil else { return }
+            var parent = superview
+            while let view = parent, !(view is UIScrollView) { parent = view.superview }
+            if let scrollView = parent as? UIScrollView { holder?.scrollView = scrollView }
+        }
+    }
+}
+
 // MARK: – Glas-Hintergründe
 
 /// Liquid Glass ab iOS 26, darunter Material mit Schatten und Haarlinie.
