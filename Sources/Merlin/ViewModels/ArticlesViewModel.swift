@@ -236,6 +236,9 @@ final class ArticlesViewModel {
     private(set) var isOffline = false
 
     var articles: [Article] = []
+    /// Zählt Aktualisierungen, die neue Artikel in die offene Ansicht bringen;
+    /// die Kartenansicht schiebt sie dann animiert ein.
+    private(set) var newArticlesRevision = 0
     var selectedFilter: ArticleFilter = PreferencesStore.shared.defaultFilter
     var searchQuery: String = ""
     var isLoading = false
@@ -429,6 +432,10 @@ final class ArticlesViewModel {
             let result  = try await task.value
             let fetched = result.page.articles
             counts      = result.counts
+            if loadedViewKey == viewKey, !articles.isEmpty {
+                let known = Set(articles.map(\.id))
+                if fetched.contains(where: { !known.contains($0.id) }) { newArticlesRevision += 1 }
+            }
             articles    = fetched
             isOffline   = false
             rawOffset       = result.page.rawCount
@@ -712,6 +719,7 @@ final class ArticlesViewModel {
     func addArticle(url: String, tagIds: [Int] = []) async throws -> Article {
         let article = try await MerlinAPI.shared.createArticle(url: url, tagIds: tagIds)
         articles.insert(article, at: 0)
+        newArticlesRevision += 1
         // Kategorie steht erst nach der (async) Extraktion fest - optimistisch als
         // Seite zählen, der nächste Server-Fetch korrigiert bei Bedarf.
         counts.pages.total += 1
