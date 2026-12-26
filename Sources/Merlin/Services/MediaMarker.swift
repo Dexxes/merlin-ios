@@ -115,6 +115,46 @@ enum MediaMarker {
 
     // MARK: – Aufmacher-Video
 
+    private static let youtubeSrcRegex = try? NSRegularExpression(
+        pattern: #"^https://(?:www\.)?youtube(?:-nocookie)?\.com/embed/[A-Za-z0-9_-]+(?:\?.*)?$"#
+    )
+    private static let imageTagRegex = try? NSRegularExpression(
+        pattern: #"<img\b"#, options: [.caseInsensitive]
+    )
+
+    /// YouTube-Video als Aufmacher (Marker mit `delivery == embed`, z. B. heise.de oder
+    /// youtube.com): Ein `<iframe>` in der Hero-Figure ersetzt das Bild, `rewriteYouTubeEmbeds`
+    /// macht daraus die Vorschau-Karte. Das Bild bleibt ausgeblendet im DOM, damit sich die
+    /// Tag-Zähler der Highlight-XPaths nicht verschieben; der Marker mit seinem „Zum Video“-Link
+    /// wird ebenso ausgeblendet.
+    private static func promoteHeroEmbed(_ src: String, in content: String) -> String {
+        guard let youtubeSrcRegex, let divRegex, let leadingHeroRegex, let figureOpenTagRegex,
+              let figureInsertRegex, let imageTagRegex,
+              youtubeSrcRegex.firstMatch(in: src, range: NSRange(location: 0, length: (src as NSString).length)) != nil,
+              let markerMatch = divRegex.firstMatch(in: content, range: NSRange(location: 0, length: (content as NSString).length))
+        else { return content }
+        let html = (content as NSString).replacingCharacters(
+            in: NSRange(location: markerMatch.range.location, length: 4), with: "<div style=\"display:none\"")
+
+        let iframe = "<iframe src=\"\(src.replacingOccurrences(of: "\"", with: "&quot;"))\"></iframe>"
+        let ns = html as NSString
+        guard let hero = leadingHeroRegex.firstMatch(in: html, range: NSRange(location: 0, length: ns.length)) else {
+            return "<figure>\(iframe)</figure>" + html
+        }
+        var heroHTML = ns.substring(with: hero.range)
+        let heroNS = heroHTML as NSString
+        let heroRange = NSRange(location: 0, length: heroNS.length)
+        guard figureOpenTagRegex.firstMatch(in: heroHTML, range: heroRange) != nil,
+              let insert = figureInsertRegex.firstMatch(in: heroHTML, range: heroRange) else {
+            return "<figure>\(iframe)</figure>" + html
+        }
+        heroHTML = heroNS.replacingCharacters(in: NSRange(location: insert.range.location, length: 0), with: iframe)
+        heroHTML = imageTagRegex.stringByReplacingMatches(
+            in: heroHTML, range: NSRange(location: 0, length: (heroHTML as NSString).length),
+            withTemplate: "<img style=\"display:none\"")
+        return ns.replacingCharacters(in: hero.range, with: heroHTML)
+    }
+
     private static let figureOpenTagRegex = try? NSRegularExpression(
         pattern: #"^\s*<figure\b[^>]*>"#, options: [.caseInsensitive]
     )
@@ -136,6 +176,9 @@ enum MediaMarker {
     /// die Tag-Zähler der Highlight-XPaths nicht verschieben; seinen „Zum Video“-Link übernimmt
     /// die Figure (sichtbar, bis der Player steht oder wenn die Wiedergabe scheitert).
     static func promoteHeroVideo(in html: String) -> String {
+        if let marker = parse(html), marker.kind == "video", marker.delivery == "embed", let src = marker.src {
+            return promoteHeroEmbed(src.absoluteString, in: html)
+        }
         guard let marker = parse(html), marker.kind == "video",
               let delivery = marker.delivery, delivery == "file" || delivery == "hls",
               let src = marker.src,

@@ -1,0 +1,10 @@
+name: tmp-build
+on:
+  push:
+    branches: [claude/project-thread-ehq2qm]
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -scheme Merlin -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO | grep -E 'error:|warning: .*MediaMarker|BUILD' || exit 1
