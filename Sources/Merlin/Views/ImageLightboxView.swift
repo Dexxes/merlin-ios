@@ -37,6 +37,10 @@ struct ImageLightboxView: View {
 
     /// Lange Bildunterschriften sind gekürzt; Antippen zeigt sie ganz.
     @State private var captionExpanded = false
+    /// Antippen des Bildes blendet die Bildunterschrift aus und wieder ein.
+    @State private var captionHidden = false
+    /// Größe der eingepassten Bilder je URL, für die Position der Unterschrift.
+    @State private var imageSizes: [String: CGSize] = [:]
 
     init(state: LightboxState, onDismiss: @escaping () -> Void) {
         self.state     = state
@@ -70,8 +74,16 @@ struct ImageLightboxView: View {
                         onZoomChange: { zoomed in
                             // Only track zoom state for the visible page
                             if page == currentPage { isZoomed = zoomed }
+                        },
+                        onImageSize: { size in
+                            imageSizes[state.imageURLs[page % state.imageURLs.count]] = size
+                        },
+                        onTap: {
+                            withAnimation(.easeInOut(duration: 0.2)) { captionHidden.toggle() }
                         }
                     )
+                    // Ganze Bildschirmfläche, auch unter Statusleiste und Home-Indikator.
+                    .ignoresSafeArea()
                     // Disable the TabView's backing UIScrollView while zoomed
                     // so horizontal swipes pan the image instead of changing pages.
                     .background(TabViewScrollEnabler(isEnabled: !isZoomed))
@@ -79,6 +91,7 @@ struct ImageLightboxView: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
+            .ignoresSafeArea()
             .offset(y: dragOffset)
             .scaleEffect(isZoomed ? 1.0 : max(0.88, 1.0 - abs(dragOffset) / 1_200))
             .animation(.interactiveSpring(), value: dragOffset)
@@ -87,6 +100,20 @@ struct ImageLightboxView: View {
                 isZoomed = false
                 liveText = nil
                 captionExpanded = false
+            }
+
+            // ── Caption (unter den Knöpfen, damit diese antippbar bleiben) ───
+            if !visibleCaption.isEmpty && !captionHidden && !isZoomed
+                && liveText == nil && liveTextMessage == nil {
+                LightboxCaption(
+                    text: visibleCaption,
+                    imageHeight: imageSizes[state.imageURLs[visibleIndex]]?.height,
+                    hasCounter: state.imageURLs.count > 1,
+                    expanded: $captionExpanded
+                )
+                .offset(y: dragOffset)
+                .opacity(backdropOpacity)
+                .transition(.opacity)
             }
 
             if let liveText {
@@ -172,25 +199,6 @@ struct ImageLightboxView: View {
                 .transition(.opacity)
             }
 
-            // ── Caption (über Zähler und Live-Text-Knopf) ────────────────────
-            if !visibleCaption.isEmpty && !isZoomed && liveText == nil && liveTextMessage == nil {
-                VStack {
-                    Spacer()
-                    Text(visibleCaption)
-                        .font(.footnote)
-                        .foregroundStyle(.white)
-                        .lineLimit(captionExpanded ? nil : 4)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
-                        .onTapGesture { captionExpanded.toggle() }
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 80)
-                }
-                .opacity(backdropOpacity)
-            }
-
             // ── Page counter ─────────────────────────────────────────────────
             if state.imageURLs.count > 1 && liveText == nil {
                 VStack {
@@ -272,12 +280,62 @@ struct ImageLightboxView: View {
     }
 }
 
+// MARK: – Caption
+
+/// Hochformat: direkt unter dem Bild (reicht der Platz nicht, unten über dem Bild).
+/// Querformat: ganz unten, zentriert.
+private struct LightboxCaption: View {
+
+    let text: String
+    let imageHeight: CGFloat?
+    let hasCounter: Bool
+    @Binding var expanded: Bool
+
+    @State private var height: CGFloat = 0
+
+    var body: some View {
+        GeometryReader { geo in
+            if geo.size.width > geo.size.height {
+                label
+                    .multilineTextAlignment(.center)
+                    // Platz für den Live-Text-Knopf rechts, links gleich viel.
+                    .padding(.horizontal, 100)
+                    .padding(.bottom, hasCounter ? 76 : 12)
+                    .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
+            } else if let imageHeight {
+                // Unterkante des mittig eingepassten Bildes, aber über Zähler und Knopf.
+                let below = (geo.size.height + imageHeight) / 2 + 4
+                let lowest = geo.size.height - 110 - height
+                label
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .offset(y: max(0, min(below, lowest)))
+            }
+        }
+        .ignoresSafeArea()
+    }
+
+    private var label: some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundStyle(.white)
+            .lineLimit(expanded ? nil : 4)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 }
+            .onTapGesture { expanded.toggle() }
+    }
+}
+
 // MARK: – Zoomable image cell
 
 private struct ZoomableImageView: View {
 
     let urlString: String
     var onZoomChange: (Bool) -> Void = { _ in }
+    var onImageSize: (CGSize) -> Void = { _ in }
+    var onTap: () -> Void = {}
 
     /// Scale committed after each gesture ends.
     @State private var committedScale: CGFloat = 1.0
@@ -325,6 +383,7 @@ private struct ZoomableImageView: View {
                     img
                         .resizable()
                         .scaledToFit()
+                        .onGeometryChange(for: CGSize.self, of: { $0.size }) { onImageSize($0) }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .scaleEffect(liveScale)
                         .offset(liveOffset)
@@ -374,6 +433,8 @@ private struct ZoomableImageView: View {
                                 }
                             }
                         }
+                        // Einfacher Tipp (nach dem Doppeltipp deklariert, wartet auf ihn)
+                        .onTapGesture { onTap() }
 
                 case .failure:
                     Image(systemName: "photo.slash")
