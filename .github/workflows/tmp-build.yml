@@ -7,4 +7,7 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
-      - run: xcodebuild -scheme Merlin -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO | grep -E 'error:|warning: .*MediaMarker|BUILD' || exit 1
+      - run: |
+          set -o pipefail
+          xcodebuild -scheme Merlin -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep -E 'error|BUILD' build.log; exit 1; }
+          grep -E 'MediaMarker.*(error|warning)|BUILD' build.log || true
