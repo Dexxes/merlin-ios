@@ -727,8 +727,10 @@ actor MerlinAPI {
         _ = try await performRaw(req)
     }
 
-    func deleteReminder(articleId: Int) async throws {
-        _ = try await performRaw(try makeRequest("/articles/\(articleId)/reminder", method: "DELETE"))
+    /// Mit `remindAt` nur, wenn die Erinnerung noch diesen Termin hat.
+    func deleteReminder(articleId: Int, remindAt: Int? = nil) async throws {
+        let query = remindAt.map { "?remindAt=\($0)" } ?? ""
+        _ = try await performRaw(try makeRequest("/articles/\(articleId)/reminder\(query)", method: "DELETE"))
     }
 
     // MARK: – Settings

@@ -42,4 +42,10 @@ final class ReminderTests: XCTestCase {
         XCTAssertEqual(times.evening, "20:15")
         XCTAssertEqual(times.morning, "09:00")
     }
+
+    func testExpiresOneHourAfterItsTime() {
+        let now = at(25, 12)
+        XCTAssertFalse(ReminderNotification.isExpired(now.addingTimeInterval(-3599), now: now))
+        XCTAssertTrue(ReminderNotification.isExpired(now.addingTimeInterval(-3600), now: now))
+    }
 }

@@ -34,10 +34,15 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        UNUserNotificationCenter.current().setNotificationCategories([
+            ReminderNotification.category(
+                openTitle: L("reminders.action.open"), dismissTitle: L("reminders.action.dismiss")),
+        ])
         return true
     }
 
-    // User tapped a notification — navigate to the article.
+    // User tapped a notification or one of its buttons. "Open" (and a tap)
+    // navigates to the article; both end the reminder on all devices.
     // nonisolated satisfies the protocol's non-actor requirement; we hop to
     // @MainActor explicitly for the AppNavigator mutation.
     nonisolated func userNotificationCenter(
@@ -45,15 +50,21 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
-        if let articleId = response.notification.request.content.userInfo["articleId"] as? Int {
-            Task { @MainActor in
-                AppNavigator.shared.articleIdToOpen = articleId
-            }
+        let content = response.notification.request.content
+        guard let articleId = content.userInfo["articleId"] as? Int else {
+            completionHandler()
+            return
         }
-        if let articleId = response.notification.request.content.userInfo["articleId"] as? Int {
-            Task { await ReminderService.shared.markFired(articleId: articleId) }
+        let remindAt = content.userInfo["remindAt"] as? Int
+            ?? Int(response.notification.date.timeIntervalSince1970)
+        let open = response.actionIdentifier != ReminderNotification.dismissActionIdentifier
+        // Called once the server knows, so iOS keeps a background launch alive.
+        nonisolated(unsafe) let done = completionHandler
+        Task { @MainActor in
+            if open { AppNavigator.shared.articleIdToOpen = articleId }
+            await ReminderService.shared.dismiss(articleId: articleId, remindAt: remindAt)
+            done()
         }
-        completionHandler()
     }
 
     // Show notification as banner when the app is already in the foreground.

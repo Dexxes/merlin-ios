@@ -84,15 +84,39 @@ public enum ReminderNotification {
 
     public static let identifierPrefix = "merlin-reminder-"
 
+    /// Eine Stunde nach dem Termin wird die Erinnerung nirgends mehr angezeigt.
+    public static let lifetime: TimeInterval = 60 * 60
+
+    public static func isExpired(_ date: Date, now: Date = Date()) -> Bool {
+        date <= now.addingTimeInterval(-lifetime)
+    }
+
+    public static let categoryIdentifier = "merlin.reminder"
+    public static let openActionIdentifier = "merlin.reminder.open"
+    public static let dismissActionIdentifier = "merlin.reminder.dismiss"
+
     public static func identifier(articleId: Int) -> String { "\(identifierPrefix)\(articleId)" }
 
     #if os(iOS)
+    /// Die Knöpfe an der Mitteilung; die App meldet die Kategorie beim Start an.
+    public static func category(openTitle: String, dismissTitle: String) -> UNNotificationCategory {
+        UNNotificationCategory(
+            identifier: categoryIdentifier,
+            actions: [
+                UNNotificationAction(identifier: openActionIdentifier, title: openTitle, options: [.foreground]),
+                UNNotificationAction(identifier: dismissActionIdentifier, title: dismissTitle, options: []),
+            ],
+            intentIdentifiers: []
+        )
+    }
+
     public static func request(articleId: Int, title: String, body: String, date: Date) -> UNNotificationRequest {
         let content      = UNMutableNotificationContent()
         content.title    = title
         content.body     = body
         content.sound    = .default
-        content.userInfo = ["articleId": articleId]
+        content.userInfo = ["articleId": articleId, "remindAt": Int(date.timeIntervalSince1970)]
+        content.categoryIdentifier = categoryIdentifier
 
         let components = Calendar.current.dateComponents(
             [.year, .month, .day, .hour, .minute], from: date)

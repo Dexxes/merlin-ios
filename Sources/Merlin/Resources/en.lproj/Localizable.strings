@@ -374,6 +374,8 @@
 "readInMerlin.menuTitle" = "Read in Merlin";
 "readInMerlin.tapToClose" = "Tap to close.";
 "reminders.error.permissionDenied" = "Please allow notifications in Settings to set reminders.";
+"reminders.action.dismiss" = "Dismiss";
+"reminders.action.open" = "Open";
 "reminders.error.notSynced" = "Saved on this device only, the server did not get it:";
 "reminders.error.syncFailed" = "Sync with the server failed:";
 "reminders.error.unsupported" = "The server does not know reminders (404).";
