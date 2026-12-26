@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Tags als Baum: Unter-Tags eingerückt, Eltern-Tags mit eigenem Pfeil zum
 /// Auf-/Zuklappen. Ein Tag zeigt auch die Artikel seiner Unter-Tags. Lange
-/// drücken → „Verschieben nach…“ oder „Tag löschen“. Darunter „Tag-Filter
+/// drücken → „Umbenennen…“, „Verschieben nach…“ oder „Tag löschen“. Darunter „Tag-Filter
 /// aufheben“, solange ein Tag gewählt ist.
 ///
 /// Genutzt vom Tag-Sheet
@@ -22,6 +22,8 @@ struct TagNavigationList: View {
     @State private var tagToMove: Tag? = nil
     /// Tag, dessen Löschen gerade bestätigt werden soll.
     @State private var tagToDelete: Tag? = nil
+    /// Tag, dessen „Umbenennen…“-Alert offen ist.
+    @State private var tagToRename: Tag? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -59,6 +61,7 @@ struct TagNavigationList: View {
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
+        .renameTagAlert(tag: $tagToRename, viewModel: viewModel)
         .confirmationDialog(
             L("navigationMenu.deleteTag.title"),
             isPresented: Binding(
@@ -156,6 +159,11 @@ struct TagNavigationList: View {
             .buttonStyle(.plain)
         }
         .contextMenu {
+            Button {
+                tagToRename = tag
+            } label: {
+                Label(L("navigationMenu.renameTagAction"), systemImage: "pencil")
+            }
             Button {
                 tagToMove = tag
             } label: {

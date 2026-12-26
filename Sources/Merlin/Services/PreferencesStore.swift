@@ -155,6 +155,7 @@ final class PreferencesStore: @unchecked Sendable {
         static let prefetchImagesWifiOnly = "merlin_prefetch_wifi_only"
         static let developerMode          = "merlin_developer_mode"
         static let excludedTagIds         = "merlin_excluded_tag_ids"
+        static let hideArchivedInTagView  = "merlin_hide_archived_in_tag_view"
         static let cacheRetentionDays     = "merlin_cache_retention_days"
         static let cachedCounts           = "merlin_cached_article_counts"
         static let cachedTags             = "merlin_cached_tags"
@@ -173,6 +174,13 @@ final class PreferencesStore: @unchecked Sendable {
             let data = try? JSONEncoder().encode(newValue)
             defaults.set(data, forKey: Key.excludedTagIds)
         }
+    }
+
+    /// „Archivierte ausblenden“ in der Tag-Ansicht (Zahnrad-Menü), gilt für
+    /// alle Tags.
+    var hideArchivedInTagView: Bool {
+        get { defaults.bool(forKey: Key.hideArchivedInTagView) }
+        set { defaults.set(newValue, forKey: Key.hideArchivedInTagView) }
     }
 
     // MARK: – Offline-Stand des Seitenmenüs

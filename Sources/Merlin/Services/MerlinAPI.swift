@@ -378,6 +378,13 @@ actor MerlinAPI {
         return try await perform(req)
     }
 
+    /// Benennt einen Tag um; Farbe und Ebene bleiben.
+    func renameTag(id: Int, name: String) async throws -> Tag {
+        var req = try makeRequest("/tags/\(id)", method: "PUT")
+        req.httpBody = try JSONSerialization.data(withJSONObject: ["name": name])
+        return try await perform(req)
+    }
+
     /// Löscht einen Tag samt Unter-Tags; die Artikel bleiben, nur ihre
     /// Tag-Zuordnungen fallen weg. Liefert die IDs aller gelöschten Tags.
     func deleteTag(id: Int) async throws -> [Int] {
