@@ -5344,6 +5344,8 @@ struct ArticleReaderView: View {
               font-family: \(Self.cssFontFamily(font: font, customFontFamily: customFontFamily));
               font-size: \(fontSize)px;
               line-height: \(String(format: "%.2f", lineHeight));
+              /* Lange URLs umbrechen, statt aus dem Bild zu laufen. */
+              overflow-wrap: break-word;
             }
             h1, h2, h3 { line-height: 1.3; margin-top: 1.6em; margin-bottom: 0.4em; }
             body > *:first-child { margin-top: 0 !important; }
@@ -5354,6 +5356,9 @@ struct ArticleReaderView: View {
             p { margin: 0 0 1em; }
             \(language == nil ? "" : ReaderHyphenation.css)
             a { color: \(fg) !important; text-decoration: underline; text-decoration-color: \(fgMuted); }
+            a { overflow-wrap: anywhere; }
+            /* Inline-Code übernimmt sonst white-space: pre und läuft aus dem Bild. */
+            :not(pre) > code { white-space: pre-wrap; overflow-wrap: anywhere; }
             img { max-width: 100%; height: auto; border-radius: 8px; margin: 8px 0; }
             blockquote {
               margin: 1.5em 0; padding: 0;
