@@ -41,7 +41,7 @@ struct CachedAsyncImage<Content: View, Placeholder: View>: View {
 
         // Fast path: already on disk – no network needed.
         if let img = loadFromDisk(url: url) {
-            await show(img)
+            show(img)
             return
         }
 
@@ -50,7 +50,7 @@ struct CachedAsyncImage<Content: View, Placeholder: View>: View {
         // URL will hit the fast path above.
         let cached = await ImageCacheService.shared.fetchSingle(url: url)
         guard cached, let img = loadFromDisk(url: url) else { return }
-        await show(img)
+        show(img)
     }
 
     @MainActor
