@@ -155,12 +155,27 @@ struct ImageLightboxView: View {
             VStack {
                 HStack {
                     Spacer()
-                    Button { dismissAnimated(upward: false) } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.title)
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(.white, Color.white.opacity(0.25))
-                            .shadow(color: .black.opacity(0.4), radius: 4)
+                    VStack(spacing: 8) {
+                        Button { dismissAnimated(upward: false) } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.title)
+                                .symbolRenderingMode(.palette)
+                                .foregroundStyle(.white, Color.white.opacity(0.25))
+                                .shadow(color: .black.opacity(0.4), radius: 4)
+                        }
+
+                        // ── Bildzähler (mittig unter dem X) ──────────────────
+                        if state.imageURLs.count > 1 && liveText == nil {
+                            Text("\(visibleIndex + 1) / \(state.imageURLs.count)")
+                                .font(.footnote.monospacedDigit())
+                                .foregroundStyle(.white.opacity(0.7))
+                                .shadow(color: .black.opacity(0.8), radius: 2)
+                                // Breiter als der Knopf, ohne ihn zu verschieben.
+                                .fixedSize()
+                                .frame(width: 34)
+                                .opacity(controlsHidden ? 0 : 1)
+                                .animation(.easeInOut(duration: 0.25), value: controlsHidden)
+                        }
                     }
                     .padding(.top, 56)
                     .padding(.trailing, 20)
@@ -209,21 +224,6 @@ struct ImageLightboxView: View {
                         .padding(.bottom, 84)
                 }
                 .transition(.opacity)
-            }
-
-            // ── Page counter (oben mittig) ───────────────────────────────────
-            if state.imageURLs.count > 1 && liveText == nil {
-                VStack {
-                    Text("\(visibleIndex + 1) / \(state.imageURLs.count)")
-                        .font(.footnote.monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.7))
-                        .shadow(color: .black.opacity(0.8), radius: 2)
-                        .padding(.top, 64)
-                    Spacer()
-                }
-                .opacity(controlsHidden ? 0 : 1)
-                .allowsHitTesting(false)
-                .animation(.easeInOut(duration: 0.25), value: controlsHidden)
             }
         }
         // Vertical drag → dismiss; blocked while image is zoomed
