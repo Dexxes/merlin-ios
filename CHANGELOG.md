@@ -9,9 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - The full-screen image viewer shows the image caption and credit. Long captions
-  are shortened; tap to read them in full. Tap the image to hide the caption.
+  are shortened; tap to read them in full. Tap the image to hide the caption
+  and the other controls.
 - The full-screen image viewer uses the whole screen height, also under the
-  status bar and home indicator.
+  status bar and home indicator. A zoomed image can no longer be dragged off
+  the screen.
 - Reminders right in the share sheet, with quick choices (this evening, tomorrow,
   weekend, next week, own date and time). The reminder sheet in the reader offers
   the same choices; their times are set in Settings.
