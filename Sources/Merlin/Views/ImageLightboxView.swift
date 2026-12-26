@@ -7,6 +7,8 @@ struct LightboxState: Identifiable {
     let id = UUID()
     let initialIndex: Int
     let imageURLs: [String]
+    /// Bildunterschrift je Bild (parallel zu `imageURLs`, leer = keine).
+    var captions: [String] = []
 }
 
 // MARK: – Full-screen image viewer
@@ -33,6 +35,9 @@ struct ImageLightboxView: View {
     @State private var liveTextLoading = false
     @State private var liveTextMessage: String?
 
+    /// Lange Bildunterschriften sind gekürzt; Antippen zeigt sie ganz.
+    @State private var captionExpanded = false
+
     init(state: LightboxState, onDismiss: @escaping () -> Void) {
         self.state     = state
         self.onDismiss = onDismiss
@@ -41,6 +46,10 @@ struct ImageLightboxView: View {
     }
 
     private var visibleIndex: Int { currentPage % state.imageURLs.count }
+
+    private var visibleCaption: String {
+        state.captions.indices.contains(visibleIndex) ? state.captions[visibleIndex] : ""
+    }
 
     private var backdropOpacity: Double {
         isZoomed ? 1.0 : max(0.15, 1.0 - Double(abs(dragOffset)) / 320)
@@ -77,6 +86,7 @@ struct ImageLightboxView: View {
             .onChange(of: currentPage) {
                 isZoomed = false
                 liveText = nil
+                captionExpanded = false
             }
 
             if let liveText {
@@ -160,6 +170,25 @@ struct ImageLightboxView: View {
                         .padding(.bottom, 84)
                 }
                 .transition(.opacity)
+            }
+
+            // ── Caption (über Zähler und Live-Text-Knopf) ────────────────────
+            if !visibleCaption.isEmpty && !isZoomed && liveText == nil && liveTextMessage == nil {
+                VStack {
+                    Spacer()
+                    Text(visibleCaption)
+                        .font(.footnote)
+                        .foregroundStyle(.white)
+                        .lineLimit(captionExpanded ? nil : 4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
+                        .onTapGesture { captionExpanded.toggle() }
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 80)
+                }
+                .opacity(backdropOpacity)
             }
 
             // ── Page counter ─────────────────────────────────────────────────

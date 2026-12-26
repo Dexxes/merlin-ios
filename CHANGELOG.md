@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The full-screen image viewer shows the image caption and credit. Long captions
+  are shortened; tap to read them in full.
 - Reminders right in the share sheet, with quick choices (this evening, tomorrow,
   weekend, next week, own date and time). The reminder sheet in the reader offers
   the same choices; their times are set in Settings.
