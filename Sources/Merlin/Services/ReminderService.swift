@@ -51,18 +51,20 @@ actor ReminderService {
 
     // MARK: – Public API
 
-    /// All pending reminders sorted by trigger date (soonest first).
+    /// Pending reminders and those due for less than an hour, soonest first.
     func all() -> [Reminder] {
         loadIfNeeded()
         return reminders.values
-            .filter { $0.status == .pending }
+            .filter { $0.status == .pending && !ReminderNotification.isExpired($0.triggerAt) }
             .sorted { $0.triggerAt < $1.triggerAt }
     }
 
     /// The pending reminder for a specific article, or nil.
     func reminder(for articleId: Int) -> Reminder? {
         loadIfNeeded()
-        return reminders.values.first { $0.articleId == articleId && $0.status == .pending }
+        return reminders.values.first {
+            $0.articleId == articleId && $0.status == .pending && !ReminderNotification.isExpired($0.triggerAt)
+        }
     }
 
     /// Requests notification permission (first time only), then schedules a
@@ -111,18 +113,36 @@ actor ReminderService {
             .filter { $0.hasPrefix(ReminderNotification.identifierPrefix) }
         let known = reminders.values.map { ReminderNotification.identifier(articleId: $0.articleId) }
         center.removePendingNotificationRequests(withIdentifiers: planned + known)
+        await withdrawDelivered { _, _ in false }
         reminders = [:]
         try? FileManager.default.removeItem(at: storeURL)
         PreferencesStore.shared.remindersSynced = false
     }
 
-    /// Called by the notification delegate when the user taps the notification.
-    /// Marks the reminder as fired so it no longer appears in the pending list.
-    func markFired(articleId: Int) {
+    /// "Dismiss", or opening from a notification or a due list entry: the
+    /// reminder with this time (Unix seconds) is done on all devices. One set
+    /// anew in the meantime stays.
+    func dismiss(articleId: Int, remindAt: Int) async {
         loadIfNeeded()
-        guard let existing = reminder(for: articleId), existing.triggerAt <= Date() else { return }
-        reminders[existing.id]?.status = .fired
+        let identifier = ReminderNotification.identifier(articleId: articleId)
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [identifier])
+
+        let date = Date(timeIntervalSince1970: TimeInterval(remindAt))
+        if let existing = reminders.values.first(where: {
+            $0.articleId == articleId && Int($0.triggerAt.timeIntervalSince1970) == remindAt
+        }) {
+            if existing.status == .pending { cancelNotification(articleId: articleId) }
+            reminders[existing.id]?.status = .cancelled
+            reminders[existing.id]?.dirty = true
+        } else {
+            // Planned by the share extension and not synced here yet.
+            if self.reminder(for: articleId) == nil { cancelNotification(articleId: articleId) }
+            var done = Reminder(articleId: articleId, articleTitle: "", triggerAt: date)
+            done.status = .cancelled
+            reminders[done.id] = done
+        }
         saveToDisk()
+        await sync()
     }
 
     /// Reminders set on other devices stay silent without the permission, so
@@ -151,6 +171,8 @@ actor ReminderService {
     private func performSync() async {
         guard CredentialsStore.shared.isConfigured else { return }
         loadIfNeeded()
+        // Offline too, nothing older than an hour stays on screen.
+        await withdrawDelivered { _, date in !ReminderNotification.isExpired(date) }
         do {
             // The list first: a server without the routes answers 404, then
             // everything stays local.
@@ -166,7 +188,11 @@ actor ReminderService {
         PreferencesStore.shared.remindersSynced = true
         do {
             try await pushChanges()
-            apply(try await MerlinAPI.shared.getReminders())
+            let remote = try await MerlinAPI.shared.getReminders().filter {
+                !ReminderNotification.isExpired(Date(timeIntervalSince1970: TimeInterval($0.remindAt)))
+            }
+            apply(remote)
+            await withdrawRemoved(remote)
             PreferencesStore.shared.reminderTimes = ReminderTimes(settings: try await MerlinAPI.shared.getSettings())
             lastSyncError = nil
         } catch {
@@ -182,7 +208,9 @@ actor ReminderService {
         for sent in reminders.values.filter({ $0.dirty == true }) {
             do {
                 if sent.status == .cancelled {
-                    try await MerlinAPI.shared.deleteReminder(articleId: sent.articleId)
+                    // A due one is only deleted if it still has this time ("Dismiss").
+                    let due = sent.triggerAt <= Date() ? Int(sent.triggerAt.timeIntervalSince1970) : nil
+                    try await MerlinAPI.shared.deleteReminder(articleId: sent.articleId, remindAt: due)
                 } else if sent.triggerAt > Date() {
                     // A time in the past is not accepted by the server.
                     try await MerlinAPI.shared.setReminder(
@@ -234,6 +262,29 @@ actor ReminderService {
 
     // MARK: – Internal
 
+    /// Takes back notifications of reminders that were dismissed, changed or
+    /// removed on another device.
+    private func withdrawRemoved(_ remote: [ServerReminder]) async {
+        let listed = Dictionary(remote.map { ($0.articleId, $0.remindAt) }, uniquingKeysWith: { first, _ in first })
+        let unsent = Set(reminders.values.filter { $0.dirty == true && $0.status == .pending }.map(\.articleId))
+        await withdrawDelivered { articleId, date in
+            unsent.contains(articleId) || listed[articleId] == Int(date.timeIntervalSince1970)
+        }
+    }
+
+    private func withdrawDelivered(_ keep: (Int, Date) -> Bool) async {
+        let center = UNUserNotificationCenter.current()
+        let gone = await center.deliveredNotifications().filter { notification in
+            let info = notification.request.content.userInfo
+            guard let articleId = info["articleId"] as? Int else { return false }
+            // Notifications of older versions carry no time.
+            let date = (info["remindAt"] as? Int).map { Date(timeIntervalSince1970: TimeInterval($0)) }
+                ?? notification.date
+            return !keep(articleId, date)
+        }.map(\.request.identifier)
+        center.removeDeliveredNotifications(withIdentifiers: gone)
+    }
+
     private func replace(articleId: Int, title: String, at date: Date, dirty: Bool) {
         for old in reminders.values where old.articleId == articleId {
             if old.status == .pending { reminders[old.id]?.status = .cancelled }
@@ -271,6 +322,10 @@ actor ReminderService {
         else { return }
         for r in decoded { reminders[r.id] = r }
         migrate()
+        // Planned by older versions without the buttons: plan again.
+        for reminder in reminders.values where reminder.status == .pending && reminder.triggerAt > Date() {
+            scheduleNotification(reminder)
+        }
     }
 
     /// Reminders from versions without sync: their notifications carried the

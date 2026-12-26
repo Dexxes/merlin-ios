@@ -18,12 +18,20 @@ struct RemindersView: View {
                 } else {
                     List {
                         ForEach(reminders) { reminder in
-                            Button {
-                                openArticle(reminder)
-                            } label: {
-                                reminderRow(reminder)
+                            HStack {
+                                Button {
+                                    openArticle(reminder)
+                                } label: {
+                                    reminderRow(reminder)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                if reminder.triggerAt <= Date() {
+                                    Button(L("reminders.action.dismiss")) { dismissDue(reminder) }
+                                        .buttonStyle(.borderless)
+                                }
                             }
-                            .buttonStyle(.plain)
                         }
                         .onDelete(perform: deleteReminders)
                     }
@@ -108,9 +116,18 @@ struct RemindersView: View {
         }
     }
 
+    private func dismissDue(_ reminder: Reminder) {
+        reminders.removeAll { $0.id == reminder.id }
+        Task {
+            await ReminderService.shared.dismiss(
+                articleId: reminder.articleId, remindAt: Int(reminder.triggerAt.timeIntervalSince1970))
+        }
+    }
+
     /// Opens the reminder's article in the reader — reuses the same deep-link
     /// path ArticleListView already handles for a tapped reminder notification.
     private func openArticle(_ reminder: Reminder) {
+        if reminder.triggerAt <= Date() { dismissDue(reminder) }
         navigator.articleIdToOpen = reminder.articleId
         dismiss()
     }

@@ -195,7 +195,7 @@
 "reminders.sheet.titleEdit" = "Erinnerung ändern";
 "reminders.sheet.titleSet" = "Erinnerung setzen";
 "reminders.error.permissionDenied" = "Bitte erlaube Benachrichtigungen in den Einstellungen, um Erinnerungen zu setzen.";
-"reminders.notification.body" = "Dein gespeicherter Artikel wartet auf dich.";
+"reminders.notification.body" = "Du hast mich gebeten, dich hieran zu erinnern:";
 "reminders.quick.custom" = "Eigener Zeitpunkt";
 "reminders.quick.label" = "Erinnern";
 "reminders.quick.nextWeek" = "Nächste Woche";
