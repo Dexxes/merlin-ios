@@ -45,6 +45,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   devices. Needs merlin-nextcloud with the `media-position` endpoint; follows
   the "save reading progress" setting.
 
+### Added
+- Read aloud: a download button in the player saves the audio for offline
+  listening. The first download asks how long to keep it (until archived, 7 days
+  or a custom number of days); it can be changed in the settings. Archiving or
+  deleting an article always removes its audio.
+
 ### Fixed
 - Read aloud shows the correct audio length: the finished file is measured
   instead of assuming 64 kbps, and the estimate while loading comes from the

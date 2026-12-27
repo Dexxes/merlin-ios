@@ -2332,6 +2332,10 @@ struct ArticleReaderView: View {
     var onNavigateNext: (() -> Void)? = nil
 
     @ObservedObject var piperTTS: PiperAudioService
+    @ObservedObject private var offlineAudio = OfflineAudioStore.shared
+    @State private var askAudioRetention = false
+    @State private var askAudioDays = false
+    @State private var audioDaysInput = ""
     @ObservedObject var audio: AudioPlaybackService
     @State private var nearBottom          = false
     @State private var scrollingDown       = false
@@ -4521,6 +4525,51 @@ struct ArticleReaderView: View {
         .padding(.horizontal, 8)
         .frame(height: 58)
         .readerBarGlassBackground(tint: accent)
+        .modifier(OfflineAudioDialogs(
+            store: offlineAudio,
+            askRetention: $askAudioRetention,
+            askDays: $askAudioDays,
+            daysInput: $audioDaysInput,
+            choose: chooseAudioRetention))
+    }
+
+    /// Download-Symbol im Vorlese-Player: laden, Spinner, Haken (tippen entfernt).
+    /// Audio archivierter Artikel wird nicht aufbewahrt.
+    @ViewBuilder
+    private var offlineAudioButton: some View {
+        if let id = piperTTS.currentArticleId, !(id == current.id && current.isArchived) {
+            if offlineAudio.downloading.contains(id) {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(width: 30, height: 44)
+                    .accessibilityLabel(L("tts.offline.downloading"))
+            } else {
+                let stored = offlineAudio.stored.contains(id)
+                Button {
+                    if stored {
+                        offlineAudio.remove(id)
+                    } else if PreferencesStore.shared.offlineAudioDays == nil {
+                        askAudioRetention = true
+                    } else {
+                        offlineAudio.download(articleId: id, lang: piperTTS.currentLang)
+                    }
+                } label: {
+                    Image(systemName: stored ? "checkmark.circle.fill" : "arrow.down.circle")
+                        .font(.system(size: 18, weight: .medium))
+                        .frame(width: 30, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(stored ? L("tts.offline.remove") : L("tts.offline.download"))
+            }
+        }
+    }
+
+    /// Antwort auf die Frage beim ersten Download (0 = bis zum Archivieren).
+    private func chooseAudioRetention(_ days: Int) {
+        PreferencesStore.shared.offlineAudioDays = days
+        if let id = piperTTS.currentArticleId {
+            offlineAudio.download(articleId: id, lang: piperTTS.currentLang)
+        }
     }
 
     // MARK: – Freihand-Lesemodus
@@ -4687,6 +4736,8 @@ struct ArticleReaderView: View {
                     Text(formatTime(total))
                         .font(.caption2.monospacedDigit())
                 }
+
+                offlineAudioButton
             }
 
             Button { piperTTS.stop() } label: {
@@ -6354,5 +6405,47 @@ private struct PaywallSubscribeBanner: View {
         .background(.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.orange.opacity(0.3), lineWidth: 0.5))
         .shadow(color: .black.opacity(0.1), radius: 6, y: 3)
+    }
+}
+
+// MARK: – Dialoge zum Offline-Audio
+
+/// Frage nach der Speicherdauer beim ersten Download und Fehlermeldung.
+private struct OfflineAudioDialogs: ViewModifier {
+    @ObservedObject var store: OfflineAudioStore
+    @Binding var askRetention: Bool
+    @Binding var askDays: Bool
+    @Binding var daysInput: String
+    let choose: (Int) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .confirmationDialog(L("tts.offline.askTitle"), isPresented: $askRetention, titleVisibility: .visible) {
+                Button(L("tts.offline.untilArchived")) { choose(0) }
+                Button(String(format: L("tts.offline.days"), 7)) { choose(7) }
+                Button(L("tts.offline.custom")) {
+                    daysInput = ""
+                    askDays = true
+                }
+                Button(L("common.cancel"), role: .cancel) {}
+            } message: {
+                Text(L("tts.offline.askMessage"))
+            }
+            .alert(L("tts.offline.customTitle"), isPresented: $askDays) {
+                TextField("14", text: $daysInput)
+                    .keyboardType(.numberPad)
+                Button(L("common.ok")) {
+                    if let days = Int(daysInput), days > 0 { choose(min(days, 3650)) }
+                }
+                Button(L("common.cancel"), role: .cancel) {}
+            }
+            .alert(L("common.error"), isPresented: .init(
+                get: { store.errorMessage != nil },
+                set: { if !$0 { store.errorMessage = nil } }
+            )) {
+                Button(L("common.ok"), role: .cancel) {}
+            } message: {
+                Text(store.errorMessage ?? "")
+            }
     }
 }

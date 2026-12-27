@@ -157,6 +157,7 @@ final class PreferencesStore: @unchecked Sendable {
         static let excludedTagIds         = "merlin_excluded_tag_ids"
         static let hideArchivedInTagView  = "merlin_hide_archived_in_tag_view"
         static let cacheRetentionDays     = "merlin_cache_retention_days"
+        static let offlineAudioDays       = "merlin_offline_audio_days"
         static let cachedCounts           = "merlin_cached_article_counts"
         static let cachedTags             = "merlin_cached_tags"
     }
@@ -483,6 +484,13 @@ final class PreferencesStore: @unchecked Sendable {
             return defaults.integer(forKey: Key.cacheRetentionDays)
         }
         set { defaults.set(newValue, forKey: Key.cacheRetentionDays) }
+    }
+
+    /// Wie viele Tage heruntergeladenes Vorlese-Audio auf dem Gerät bleibt:
+    /// 0 = bis zum Archivieren, nil = beim ersten Download noch zu fragen.
+    var offlineAudioDays: Int? {
+        get { defaults.object(forKey: Key.offlineAudioDays) as? Int }
+        set { defaults.set(newValue, forKey: Key.offlineAudioDays) }
     }
 
     /// Uhrzeiten der Schnellauswahl für Erinnerungen.

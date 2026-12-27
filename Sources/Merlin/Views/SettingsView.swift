@@ -22,6 +22,8 @@ struct SettingsView: View {
     @State private var prefetchWifiOnly      = PreferencesStore.shared.prefetchImagesOnWifiOnly
     /// Slider braucht Double; Persistenz erfolgt als Int (siehe PreferencesStore.cacheRetentionDays).
     @State private var cacheRetentionDays    = Double(PreferencesStore.shared.cacheRetentionDays)
+    @State private var offlineAudioDays      = PreferencesStore.shared.offlineAudioDays
+    @State private var offlineAudioCustom    = ![nil, 0, 7].contains(PreferencesStore.shared.offlineAudioDays)
     @AppStorage("merlin_developer_mode") private var developerMode: Bool = false
     /// Löschfrist (serverseitig, siehe RetentionStore); 0 = keine eigene Frist.
     @State private var retentionDays          = 0
@@ -249,6 +251,32 @@ struct SettingsView: View {
                         Text(L("settings.retention.sectionHeader"))
                     } footer: {
                         Text(L("settings.retention.footer"))
+                    }
+                }
+
+                // MARK: - Offline-Audio
+                // Erst sichtbar, nachdem beim ersten Download gewählt wurde.
+                if offlineAudioDays != nil {
+                    Section {
+                        Picker(L("settings.offlineAudio.retentionLabel"), selection: Binding(
+                            get: { offlineAudioCustom ? -1 : (offlineAudioDays ?? 0) },
+                            set: { choice in
+                                offlineAudioCustom = choice == -1
+                                setOfflineAudioDays(choice == -1 ? 14 : choice)
+                            }
+                        )) {
+                            Text(L("tts.offline.untilArchived")).tag(0)
+                            Text(String(format: L("tts.offline.days"), 7)).tag(7)
+                            Text(L("tts.offline.custom")).tag(-1)
+                        }
+                        if offlineAudioCustom {
+                            Stepper(
+                                String(format: L("tts.offline.days"), offlineAudioDays ?? 14),
+                                value: Binding(get: { offlineAudioDays ?? 14 }, set: { setOfflineAudioDays($0) }),
+                                in: 1...3650)
+                        }
+                    } header: {
+                        Text(L("settings.offlineAudio.sectionHeader"))
                     }
                 }
 
@@ -574,6 +602,12 @@ struct SettingsView: View {
         await ImageCacheService.shared.clear()
         await PDFCacheService.shared.clear()
         await HighlightCacheService.shared.clear()
+    }
+
+    private func setOfflineAudioDays(_ days: Int) {
+        offlineAudioDays = days
+        PreferencesStore.shared.offlineAudioDays = days
+        OfflineAudioStore.shared.purgeExpired()
     }
 
     private func clearCache() {

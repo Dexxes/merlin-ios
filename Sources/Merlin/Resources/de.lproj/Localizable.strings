@@ -443,6 +443,8 @@
 "settings.cache.wifiOnlyToggle" = "Bilder nur im WLAN vorab laden";
 "settings.developer.modeToggle" = "Entwicklermodus";
 "settings.developer.sectionHeader" = "Entwickler";
+"settings.offlineAudio.retentionLabel" = "Aufbewahrung";
+"settings.offlineAudio.sectionHeader" = "Offline-Audio";
 "settings.paywall.footer" = "Verwalte Zugangsdaten für Seiten mit Paywall, damit Merlin den vollständigen Artikelinhalt abrufen kann.";
 "settings.paywall.rowTitle" = "Zugangsdaten für Websites";
 "settings.preferences.defaultViewLabel" = "Standardansicht";
@@ -513,6 +515,16 @@
 "tts.error.notConfigured" = "Kein Server verbunden. Bitte zuerst anmelden.";
 "tts.error.server" = "Server-Fehler: HTTP %lld";
 "tts.error.tempFile" = "Temp-Datei konnte nicht geöffnet werden.";
+"tts.offline.askMessage" = "Gilt für alle Downloads auf diesem Gerät. Beim Archivieren wird das Audio immer gelöscht.";
+"tts.offline.askTitle" = "Wie lange soll das Audio gespeichert bleiben?";
+"tts.offline.custom" = "Eigene Anzahl von Tagen";
+"tts.offline.customTitle" = "Anzahl der Tage";
+"tts.offline.download" = "Zum Offline-Hören laden";
+"tts.offline.downloading" = "Audio wird geladen";
+"tts.offline.failed" = "Download fehlgeschlagen: %@";
+"tts.offline.remove" = "Offline-Audio entfernen";
+"tts.offline.unsupported" = "Der Server unterstützt den Audio-Download noch nicht.";
+"tts.offline.untilArchived" = "Bis zum Archivieren";
 "tts.step.generatingAudio" = "Audio wird generiert …";
 "tts.step.preparingText" = "Reintext wird aufbereitet …";
 "tts.step.sendingText" = "Text wird an Sprachmodell gesendet …";
