@@ -45,7 +45,7 @@ Einige Funktionen laden Inhalte direkt von anderen Anbietern. Diese sehen dabei 
 - **Bilder in Artikeln:** Sie werden von den Websites geladen, aus denen die Artikel stammen.
 - **YouTube-Videos:** Sie werden erst geladen, wenn du ein Video antippst. Bei einem Nextcloud-Server geschieht das über eine Seite deines Servers, sonst direkt über `youtube-nocookie.com`. Dabei gilt die Datenschutzerklärung von Google.
 - **Videos aus Mediatheken:** Videos von ARD, ZDF, 3sat und Arte werden direkt von deren Servern gestreamt.
-- **Melden von Artikeln:** Wenn du einen Artikel meldest, gehen Adresse und Kommentar an das Melde-Backend, das dein Server-Administrator eingerichtet hat.
+- **Melden von Artikeln:** Wenn du einen Artikel meldest, gehen Adresse und Kommentar an deinen Server. Die Meldung ist anonym. In der Voreinstellung leitet der Server beides ohne Angaben zu dir, aber mit einer zufälligen Kennung des Servers an die Merlin-Entwickler weiter (merlin.dexxes.de); der Melde-Dialog weist darauf hin. Der Administrator kann Meldungen stattdessen selbst bearbeiten. Name und Konto werden nicht übertragen. Auf merlin.dexxes.de werden Adresse, Kommentar und Kennung gespeichert, bis die Entwickler die Meldung löschen; die IP-Adresse deines Servers wird dort kurzzeitig festgehalten, um die Zahl der Meldungen zu begrenzen.
 - **Links:** Links öffnen sich in deinem Browser.
 - **Kalender:** Termine aus erkannten Texten legst du im Kalenderdialog von iOS an. Die App liest deinen Kalender nicht.
 
@@ -117,7 +117,7 @@ Some features load content directly from other providers. They see your IP addre
 - **Images in articles:** they are loaded from the websites the articles come from.
 - **YouTube videos:** they load only when you tap a video. With a Nextcloud server this goes through a page on your server, otherwise directly through `youtube-nocookie.com`. Google's privacy policy applies.
 - **Videos from broadcaster media libraries:** videos from ARD, ZDF, 3sat and Arte are streamed directly from their servers.
-- **Reporting articles:** if you report an article, its address and your comment go to the reporting backend your server administrator set up.
+- **Reporting articles:** if you report an article, its address and your comment go to your server. The report is anonymous. By default the server forwards both, with nothing about you but with a random ID of the server, to the Merlin developers (merlin.dexxes.de); the report dialog tells you. The administrator can handle reports locally instead. Your name and account are not sent. merlin.dexxes.de stores the address, the comment and the ID until the developers delete the report; it keeps your server's IP address for a short time to limit the number of reports.
 - **Links:** links open in your browser
 - **Calendar:** you add events from recognized text in the iOS calendar dialog. The app does not read your calendar.
 

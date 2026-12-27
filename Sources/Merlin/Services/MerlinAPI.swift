@@ -807,6 +807,15 @@ actor MerlinAPI {
         return (res.settings ?? [:]).mapValues(\.stringValue)
     }
 
+    // MARK: – Meldungen
+
+    /// Meldet einen fehlerhaft dargestellten Artikel (POST /report-backend/report).
+    func reportArticle(url: String, comment: String) async throws {
+        var req = try makeRequest("/report-backend/report", method: "POST")
+        req.httpBody = try JSONEncoder().encode(["url": url, "comment": comment])
+        _ = try await performRaw(req)
+    }
+
     // MARK: – Retention
 
     /// Markiert den Löschfrist-Hinweis als gelesen (POST /retention/notice,
