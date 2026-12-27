@@ -408,7 +408,7 @@
 "report.commentLabel" = "Kommentar (optional)";
 "report.commentPlaceholder" = "Was stimmt nicht?";
 "report.error.serverRejected" = "Der Server hat die Meldung abgelehnt.";
-"report.forwardNotice" = "Deine Meldung ist anonym. Adresse und Kommentar gehen an die Merlin-Entwickler.";
+"report.forwardNotice" = "Deine Meldung ist anonym. URL und Kommentar gehen an die Merlin-Entwickler.";
 "report.submitButton" = "Melden";
 "report.successMessage" = "Danke – Artikel wurde gemeldet.";
 "report.title" = "Artikel melden";
