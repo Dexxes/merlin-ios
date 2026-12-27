@@ -68,6 +68,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   silently, and a phone call or unplugged headphones pause the playback.
 
 ### Changed
+- Reports go to your own Merlin server instead of an external report backend.
+  They are anonymous; the report sheet says so when reports are filed as public
+  GitHub issues. Needs the matching merlin-nextcloud or standalone server.
 - Read aloud starts sooner: playback begins once about 3–4 seconds of audio have
   arrived instead of about 10.
 - Article view: smaller title, and the caption of the lead image is no longer

@@ -616,9 +616,8 @@
 "report.articleLabel" = "Artikel";
 "report.commentLabel" = "Kommentar (optional)";
 "report.commentPlaceholder" = "Was stimmt nicht?";
-"report.error.backendNotConfigured" = "Kein Report-Backend konfiguriert. Bitte die URL unter Einstellungen → Reporting hinterlegen.";
-"report.error.backendURLInvalid" = "Ungültige Backend-URL: %@";
 "report.error.serverRejected" = "Der Server hat die Meldung abgelehnt.";
+"report.publicNotice" = "Deine Meldung ist anonym. Adresse und Kommentar sind aber öffentlich auf GitHub einsehbar.";
 "report.submitButton" = "Melden";
 "report.successMessage" = "Danke – Artikel wurde gemeldet.";
 "report.title" = "Artikel melden";

@@ -407,9 +407,8 @@
 "report.articleLabel" = "Article";
 "report.commentLabel" = "Comment (optional)";
 "report.commentPlaceholder" = "What's wrong?";
-"report.error.backendNotConfigured" = "No report backend configured. Please set the URL under Settings → Reporting.";
-"report.error.backendURLInvalid" = "Invalid backend URL: %@";
 "report.error.serverRejected" = "The server rejected the report.";
+"report.publicNotice" = "Your report is anonymous. The address and your comment are publicly visible on GitHub.";
 "report.submitButton" = "Report";
 "report.successMessage" = "Thanks – the article has been reported.";
 "report.title" = "Report Article";

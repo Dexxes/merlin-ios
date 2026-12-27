@@ -4017,7 +4017,7 @@ struct ArticleReaderView: View {
             feedback:    $reportFeedback,
             onSend:      { sendReport() }
         )
-        .presentationDetents([.height(320)])
+        .presentationDetents([.height(380)])
         .presentationDragIndicator(.visible)
     }
 
