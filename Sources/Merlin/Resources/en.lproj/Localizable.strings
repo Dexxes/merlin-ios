@@ -520,6 +520,7 @@
 "tts.offline.custom" = "Custom number of days";
 "tts.offline.customTitle" = "Number of days";
 "tts.offline.download" = "Download for offline listening";
+"tts.offline.downloaded" = "Audio downloaded";
 "tts.offline.downloading" = "Downloading audio";
 "tts.offline.failed" = "Download failed: %@";
 "tts.offline.remove" = "Remove offline audio";

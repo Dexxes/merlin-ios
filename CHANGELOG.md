@@ -50,7 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   listening. The first download asks how long to keep it (until archived, 7 days
   or a custom number of days); it can be changed in the settings. Archiving or
   deleting an article always removes its audio.
-  The download shows its progress in percent.
+  The download shows its progress in percent. Cards and list rows mark
+  articles whose audio is on the device.
 
 ### Fixed
 - Read aloud shows the correct audio length: the finished file is measured

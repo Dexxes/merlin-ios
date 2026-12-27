@@ -520,6 +520,7 @@
 "tts.offline.custom" = "Eigene Anzahl von Tagen";
 "tts.offline.customTitle" = "Anzahl der Tage";
 "tts.offline.download" = "Zum Offline-Hören laden";
+"tts.offline.downloaded" = "Audio heruntergeladen";
 "tts.offline.downloading" = "Audio wird geladen";
 "tts.offline.failed" = "Download fehlgeschlagen: %@";
 "tts.offline.remove" = "Offline-Audio entfernen";

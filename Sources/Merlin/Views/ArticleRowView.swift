@@ -88,6 +88,8 @@ struct ArticleRowView: View {
                             .foregroundStyle(.yellow)
                     }
 
+                    OfflineAudioMark(articleId: article.id)
+
                     if isMarkedArchived {
                         Label(L("articleList.archivedBadge"), systemImage: "archivebox.fill")
                             .labelStyle(.titleAndIcon)
