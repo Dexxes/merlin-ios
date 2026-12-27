@@ -1,0 +1,13 @@
+name: Temporary build
+on:
+  push:
+    branches: [claude/project-thread-8ifjab]
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          xcodebuild -scheme Merlin -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep -E "error:" build.log | head -60; tail -30 build.log; exit 1; }
+      - run: |
+          grep -E "(OfflineAudio|PiperAudio|ArticleReaderView|SettingsView|ArticleCacheService).*warning:" build.log | sort -u | head -30 || true
