@@ -45,7 +45,7 @@ Einige Funktionen laden Inhalte direkt von anderen Anbietern. Diese sehen dabei 
 - **Bilder in Artikeln:** Sie werden von den Websites geladen, aus denen die Artikel stammen.
 - **YouTube-Videos:** Sie werden erst geladen, wenn du ein Video antippst. Bei einem Nextcloud-Server geschieht das über eine Seite deines Servers, sonst direkt über `youtube-nocookie.com`. Dabei gilt die Datenschutzerklärung von Google.
 - **Videos aus Mediatheken:** Videos von ARD, ZDF, 3sat und Arte werden direkt von deren Servern gestreamt.
-- **Melden von Artikeln:** Wenn du einen Artikel meldest, gehen Adresse und Kommentar an das Melde-Backend, das dein Server-Administrator eingerichtet hat.
+- **Melden von Artikeln:** Wenn du einen Artikel meldest, gehen Adresse und Kommentar an deinen Server. Die Meldung ist anonym. Je nach Einstellung des Administrators legt der Server daraus ein Issue auf GitHub an; ist das Repository öffentlich, weist der Melde-Dialog darauf hin.
 - **Links:** Links öffnen sich in deinem Browser.
 - **Kalender:** Termine aus erkannten Texten legst du im Kalenderdialog von iOS an. Die App liest deinen Kalender nicht.
 
@@ -117,7 +117,7 @@ Some features load content directly from other providers. They see your IP addre
 - **Images in articles:** they are loaded from the websites the articles come from.
 - **YouTube videos:** they load only when you tap a video. With a Nextcloud server this goes through a page on your server, otherwise directly through `youtube-nocookie.com`. Google's privacy policy applies.
 - **Videos from broadcaster media libraries:** videos from ARD, ZDF, 3sat and Arte are streamed directly from their servers.
-- **Reporting articles:** if you report an article, its address and your comment go to the reporting backend your server administrator set up.
+- **Reporting articles:** if you report an article, its address and your comment go to your server. The report is anonymous. Depending on the administrator's setting, the server files it as an issue on GitHub; if the repository is public, the report dialog tells you.
 - **Links:** links open in your browser
 - **Calendar:** you add events from recognized text in the iOS calendar dialog. The app does not read your calendar.
 
