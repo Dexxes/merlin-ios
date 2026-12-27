@@ -71,6 +71,11 @@ actor ArticleCacheService {
     /// `cachedAt` for every entry — retention counts from the most recent sync,
     /// not the first time the article was ever cached.
     func upsert(_ articles: [Article]) {
+        // Archivierte Artikel behalten kein Offline-Audio.
+        let archived = articles.filter(\.isArchived).map(\.id)
+        if !archived.isEmpty {
+            Task { @MainActor in archived.forEach { OfflineAudioStore.shared.remove($0) } }
+        }
         loadFromDiskIfNeeded()
         let now = Date()
         for a in articles { cache[a.id] = CacheEntry(article: a, cachedAt: now) }
@@ -93,6 +98,7 @@ actor ArticleCacheService {
 
     /// Removes a single article (called after a permanent delete).
     func remove(id: Int) {
+        Task { @MainActor in OfflineAudioStore.shared.remove(id) }
         loadFromDiskIfNeeded()
         cache.removeValue(forKey: id)
         saveToDisk()
@@ -107,6 +113,7 @@ actor ArticleCacheService {
 
     /// Wipes the entire cache (e.g. on logout / account change).
     func clear() {
+        Task { @MainActor in OfflineAudioStore.shared.clear() }
         cache = [:]
         isLoaded = false
         try? FileManager.default.removeItem(at: cacheURL)

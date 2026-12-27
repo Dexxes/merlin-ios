@@ -151,6 +151,8 @@ struct ArticleCardView: View {
                             .font(.caption2)
                             .foregroundStyle(.yellow)
                     }
+
+                    OfflineAudioMark(articleId: article.id)
                 }
 
                 if !article.tags.isEmpty {

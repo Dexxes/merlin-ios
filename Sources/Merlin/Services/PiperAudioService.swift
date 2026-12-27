@@ -56,6 +56,9 @@ final class PiperAudioService: NSObject, ObservableObject {
 
     // MARK: – Private
 
+    /// Sprache der laufenden Wiedergabe, für den Download derselben Fassung.
+    private(set) var currentLang = "de"
+
     private var player:              AVPlayer?
     private var playerItem:          AVPlayerItem?
     private var timeObserver:        Any?
@@ -94,7 +97,15 @@ final class PiperAudioService: NSObject, ObservableObject {
         downloadProgress = 0
         totalDuration    = estimatedSeconds.map { $0 * 1000 }
         downloadIsDone   = false
+        currentLang      = lang
         loadingStep      = L("tts.step.preparingText")
+
+        // Heruntergeladenes Audio spielt ohne Netz. „Ab hier vorlesen“ kommt
+        // immer vom Server, die Datei enthält den ganzen Artikel.
+        if spot == nil, let file = OfflineAudioStore.shared.localURL(for: articleId) {
+            playStored(file)
+            return
+        }
 
         // Auth-Header hier auf dem MainActor lesen, bevor der detached Task startet.
         let authHeader = CredentialsStore.shared.basicAuthHeader ?? ""
@@ -393,6 +404,31 @@ final class PiperAudioService: NSObject, ObservableObject {
                 self.beginPlayback(url: tempURL)
             }
             if totalReceived == 0 { self.isLoading = false }
+        }
+    }
+
+    // MARK: – Gespeicherte Datei abspielen
+
+    private func playStored(_ file: URL) {
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
+            try AVAudioSession.sharedInstance().setActive(true)
+        } catch {
+            isLoading    = false
+            errorMessage = String(format: L("tts.error.audioSession"), error.localizedDescription)
+            return
+        }
+        let size = (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int64) ?? nil
+        receivedBytes    = size ?? 0
+        downloadIsDone   = true
+        downloadProgress = 1.0
+        // tempFileURL bleibt leer: stop() darf die gespeicherte Datei nicht löschen.
+        beginPlayback(url: file)
+        downloadWorkTask = Task { [weak self] in
+            let asset = AVURLAsset(url: file, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+            guard let seconds = (try? await asset.load(.duration))?.seconds,
+                  seconds.isFinite, seconds > 0, !Task.isCancelled else { return }
+            self?.totalDuration = seconds * 1000
         }
     }
 

@@ -447,6 +447,7 @@ final class ArticlesViewModel {
             startProcessingListenerIfNeeded()
             // Replay any mutations that were queued while offline.
             await OfflineMutationQueue.shared.drain()
+            Task { await OfflineAudioStore.shared.reconcile() }
         } catch {
             // Offline gibt es nichts nachzuladen – der Cache liefert alles auf einmal.
             hasMoreArticles = false
