@@ -16,6 +16,8 @@ final class OfflineAudioStore: ObservableObject {
 
     @Published private(set) var stored: Set<Int> = []
     @Published private(set) var downloading: Set<Int> = []
+    /// Fortschritt laufender Downloads in Prozent (geschätzt, höchstens 99).
+    @Published private(set) var progress: [Int: Int] = [:]
     @Published var errorMessage: String? = nil
 
     private var tasks: [Int: Task<Void, Never>] = [:]
@@ -64,6 +66,7 @@ final class OfflineAudioStore: ObservableObject {
     func remove(_ articleId: Int) {
         tasks.removeValue(forKey: articleId)?.cancel()
         downloading.remove(articleId)
+        progress[articleId] = nil
         try? FileManager.default.removeItem(at: Self.file(articleId))
         stored.remove(articleId)
     }
@@ -74,6 +77,7 @@ final class OfflineAudioStore: ObservableObject {
         tasks.values.forEach { $0.cancel() }
         tasks = [:]
         downloading = []
+        progress = [:]
         stored = []
         try? FileManager.default.removeItem(at: Self.directory)
     }
@@ -110,6 +114,7 @@ final class OfflineAudioStore: ObservableObject {
             if !Task.isCancelled {
                 tasks[articleId] = nil
                 downloading.remove(articleId)
+                progress[articleId] = nil
             }
         }
     }
@@ -142,17 +147,62 @@ final class OfflineAudioStore: ObservableObject {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 120)
         request.setValue(CredentialsStore.shared.basicAuthHeader ?? "", forHTTPHeaderField: "Authorization")
 
-        let (temp, response) = try await URLSession.shared.download(for: request)
+        let temp = FileManager.default.temporaryDirectory
+            .appendingPathComponent("tts-\(UUID().uuidString).mp3")
         defer { try? FileManager.default.removeItem(at: temp) }
-        guard let http = response as? HTTPURLResponse else { throw DownloadError.unsupported }
-        guard http.statusCode == 200 else { throw DownloadError.server(http.statusCode) }
-        // Ein alter Server streamt ohne Marke.
-        guard http.value(forHTTPHeaderField: "X-Merlin-Audio-Marker") == "1" else {
-            throw DownloadError.unsupported
+        try await Self.receive(request, into: temp) { [weak self] percent in
+            guard let self, self.downloading.contains(articleId) else { return }
+            self.progress[articleId] = percent
         }
         try Self.stripEndMarker(temp)
         try Task.checkCancellation()
         try save(temp, articleId: articleId)
+    }
+
+    /// MP3 mit 48 kbit/s (Vorgabe von merlin-tts).
+    private nonisolated static let bytesPerSecond = 6000.0
+
+    /// Schreibt die Antwort nach `file` und meldet den Fortschritt. Die Größe
+    /// steht beim Streamen noch nicht fest: aus der geschätzten Dauer.
+    private nonisolated static func receive(
+        _ request: URLRequest,
+        into file: URL,
+        onProgress: @escaping @MainActor @Sendable (Int) -> Void
+    ) async throws {
+        let (bytes, response) = try await URLSession.shared.bytes(for: request)
+        guard let http = response as? HTTPURLResponse else { throw DownloadError.unsupported }
+        guard http.statusCode == 200 else { throw DownloadError.server(http.statusCode) }
+        // Ein alter Server streamt ohne Marke.
+        guard http.value(forHTTPHeaderField: "X-Merlin-Audio-Marker") == "1" else {
+            bytes.task.cancel()
+            throw DownloadError.unsupported
+        }
+        let expected = (http.value(forHTTPHeaderField: "X-Merlin-Audio-Duration").flatMap(Double.init) ?? 0)
+            * bytesPerSecond
+
+        guard FileManager.default.createFile(atPath: file.path, contents: nil) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        let handle = try FileHandle(forWritingTo: file)
+        defer { try? handle.close() }
+
+        var buffer = Data()
+        var received = 0
+        var shown = -1
+        for try await byte in bytes {
+            buffer.append(byte)
+            if buffer.count < 8192 { continue }
+            try handle.write(contentsOf: buffer)
+            received += buffer.count
+            buffer.removeAll(keepingCapacity: true)
+            guard expected > 0 else { continue }
+            let percent = min(99, Int(Double(received) * 100 / expected))
+            if percent != shown {
+                shown = percent
+                await onProgress(percent)
+            }
+        }
+        try handle.write(contentsOf: buffer)
     }
 
     /// Prüft die Schlussmarke und schneidet sie ab; fehlt sie, kam nicht alles an.

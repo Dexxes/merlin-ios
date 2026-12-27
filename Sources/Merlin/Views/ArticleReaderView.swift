@@ -4533,16 +4533,38 @@ struct ArticleReaderView: View {
             choose: chooseAudioRetention))
     }
 
+    /// Ring mit Prozentzahl; ohne Zahl (noch keine Daten) dreht er nur.
+    @ViewBuilder
+    private func downloadProgress(_ percent: Int?) -> some View {
+        if let percent {
+            ZStack {
+                Circle().stroke(Color.secondary.opacity(0.3), lineWidth: 2)
+                Circle()
+                    .trim(from: 0, to: CGFloat(percent) / 100)
+                    .stroke(Color.accentColor, lineWidth: 2)
+                    .rotationEffect(.degrees(-90))
+                Text("\(percent)")
+                    .font(.system(size: 10, weight: .semibold))
+                    .monospacedDigit()
+            }
+            .frame(width: 28, height: 28)
+        } else {
+            ProgressView()
+                .controlSize(.small)
+        }
+    }
+
     /// Download-Symbol im Vorlese-Player: laden, Spinner, Haken (tippen entfernt).
     /// Audio archivierter Artikel wird nicht aufbewahrt.
     @ViewBuilder
     private var offlineAudioButton: some View {
         if let id = piperTTS.currentArticleId, !(id == current.id && current.isArchived) {
             if offlineAudio.downloading.contains(id) {
-                ProgressView()
-                    .controlSize(.small)
+                downloadProgress(offlineAudio.progress[id])
                     .frame(width: 30, height: 44)
+                    .accessibilityElement(children: .ignore)
                     .accessibilityLabel(L("tts.offline.downloading"))
+                    .accessibilityValue(offlineAudio.progress[id].map { "\($0) %" } ?? "")
             } else {
                 let stored = offlineAudio.stored.contains(id)
                 Button {
