@@ -20,9 +20,6 @@ final class OfflineAudioStore: ObservableObject {
 
     private var tasks: [Int: Task<Void, Never>] = [:]
 
-    /// So lange wird auf das Rendern gewartet (Antwort 202).
-    private let renderTimeout: TimeInterval = 15 * 60
-
     private init() {
         purgeExpired()
     }
@@ -118,19 +115,22 @@ final class OfflineAudioStore: ObservableObject {
     }
 
     private enum DownloadError: LocalizedError {
-        case unsupported, server(Int), timeout
+        case unsupported, server(Int)
 
         var errorDescription: String? {
             switch self {
             case .unsupported:      return L("tts.offline.unsupported")
             case .server(let code): return String(format: L("tts.error.server"), code)
-            case .timeout:          return URLError(.timedOut).localizedDescription
             }
         }
     }
 
-    /// `download=1` liefert nur die fertige Datei; solange der Server noch
-    /// rendert, antwortet er 202 und wir fragen erneut.
+    /// Am Ende jedes vollständigen Downloads (TtsStreamService::END_MARKER):
+    /// Die Länge steht beim Streamen noch nicht fest.
+    private nonisolated static let endMarker = Data("MERLIN-AUDIO-END".utf8)
+
+    /// `download=1` rendert den ganzen Artikel und streamt ihn; der Server
+    /// behält nichts.
     private func fetch(articleId: Int, lang: String) async throws {
         let base = try MerlinAPI.shared.ttsStreamURL(articleId: articleId, lang: lang)
         guard var components = URLComponents(url: base, resolvingAgainstBaseURL: false) else {
@@ -142,39 +142,32 @@ final class OfflineAudioStore: ObservableObject {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 120)
         request.setValue(CredentialsStore.shared.basicAuthHeader ?? "", forHTTPHeaderField: "Authorization")
 
-        let deadline = Date().addingTimeInterval(renderTimeout)
-        while Date() < deadline {
-            // Ein alter Server streamt hier live: dann nach den Headern abbrechen.
-            let (bytes, response) = try await URLSession.shared.bytes(for: request)
-            guard let http = response as? HTTPURLResponse else { throw DownloadError.unsupported }
-            if http.statusCode == 202 {
-                bytes.task.cancel()
-                try await Task.sleep(nanoseconds: 3_000_000_000)
-                continue
-            }
-            bytes.task.cancel()
-            guard http.statusCode == 200 else { throw DownloadError.server(http.statusCode) }
-            guard http.value(forHTTPHeaderField: "X-Merlin-Audio-Complete") == "1" else {
-                throw DownloadError.unsupported
-            }
-            try await save(request, articleId: articleId)
-            return
-        }
-        throw DownloadError.timeout
-    }
-
-    private func save(_ request: URLRequest, articleId: Int) async throws {
         let (temp, response) = try await URLSession.shared.download(for: request)
         defer { try? FileManager.default.removeItem(at: temp) }
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200,
-              http.value(forHTTPHeaderField: "X-Merlin-Audio-Complete") == "1"
-        else { throw DownloadError.server((response as? HTTPURLResponse)?.statusCode ?? 0) }
-        let size = (try FileManager.default.attributesOfItem(atPath: temp.path)[.size] as? Int64) ?? 0
-        if http.expectedContentLength > 0, size != http.expectedContentLength {
-            throw URLError(.networkConnectionLost)
+        guard let http = response as? HTTPURLResponse else { throw DownloadError.unsupported }
+        guard http.statusCode == 200 else { throw DownloadError.server(http.statusCode) }
+        // Ein alter Server streamt ohne Marke.
+        guard http.value(forHTTPHeaderField: "X-Merlin-Audio-Marker") == "1" else {
+            throw DownloadError.unsupported
         }
+        try Self.stripEndMarker(temp)
         try Task.checkCancellation()
+        try save(temp, articleId: articleId)
+    }
 
+    /// Prüft die Schlussmarke und schneidet sie ab; fehlt sie, kam nicht alles an.
+    private nonisolated static func stripEndMarker(_ file: URL) throws {
+        let handle = try FileHandle(forUpdating: file)
+        defer { try? handle.close() }
+        let size = try handle.seekToEnd()
+        let length = UInt64(endMarker.count)
+        guard size > length else { throw URLError(.networkConnectionLost) }
+        try handle.seek(toOffset: size - length)
+        guard try handle.readToEnd() == endMarker else { throw URLError(.networkConnectionLost) }
+        try handle.truncate(atOffset: size - length)
+    }
+
+    private func save(_ temp: URL, articleId: Int) throws {
         var directory = Self.directory
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var values = URLResourceValues()
