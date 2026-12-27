@@ -1,7 +1,7 @@
 import Foundation
 
 /// Meldungen zu fehlerhaft dargestellten Artikeln. Sie gehen an den eigenen
-/// Merlin-Server, der sie speichert oder als GitHub-Issue anlegt. Meldungen
+/// Merlin-Server, der sie speichert oder an die Merlin-Entwickler weiterleitet. Meldungen
 /// sind anonym.
 actor ReportService {
 
@@ -17,12 +17,12 @@ actor ReportService {
         }
     }
 
-    /// Ob Meldungen öffentlich auf GitHub stehen (Hinweis im Melde-Sheet).
+    /// Ob Meldungen an die Merlin-Entwickler gehen (Hinweis im Melde-Sheet).
     /// Lässt sich das nicht klären, zeigt das Sheet den Hinweis vorsichtshalber.
-    func isPublic() async -> Bool {
+    func isForwarded() async -> Bool {
         guard let settings = try? await MerlinAPI.shared.getSettings() else { return true }
         // Bool kommt über SettingValue als "1"/"0"; ältere Server senden nichts.
-        return settings["reportsPublic"] == "1"
+        return settings["reportsForwarded"] == "1"
     }
 
     enum ReportError: LocalizedError {

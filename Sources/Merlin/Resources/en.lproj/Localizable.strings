@@ -408,7 +408,7 @@
 "report.commentLabel" = "Comment (optional)";
 "report.commentPlaceholder" = "What's wrong?";
 "report.error.serverRejected" = "The server rejected the report.";
-"report.publicNotice" = "Your report is anonymous. The address and your comment are publicly visible on GitHub.";
+"report.forwardNotice" = "Your report is anonymous. The address and your comment are sent to the Merlin developers.";
 "report.submitButton" = "Report";
 "report.successMessage" = "Thanks – the article has been reported.";
 "report.title" = "Report Article";

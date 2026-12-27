@@ -20,7 +20,7 @@ struct ReportArticleSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     /// nil, bis der Server geantwortet hat; so lange lässt sich nicht senden.
-    @State private var isPublic: Bool?
+    @State private var isForwarded: Bool?
 
     var body: some View {
         NavigationStack {
@@ -53,8 +53,8 @@ struct ReportArticleSheet: View {
                         .padding(.horizontal)
                 }
 
-                if isPublic == true {
-                    Text(L("report.publicNotice"))
+                if isForwarded == true {
+                    Text(L("report.forwardNotice"))
                         .font(.footnote)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal)
@@ -77,7 +77,7 @@ struct ReportArticleSheet: View {
             .padding(.top, 20)
             .navigationTitle(L("report.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .task { isPublic = await ReportService.shared.isPublic() }
+            .task { isForwarded = await ReportService.shared.isForwarded() }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(L("common.cancel")) { dismiss() }
@@ -92,7 +92,7 @@ struct ReportArticleSheet: View {
                     } else {
                         Button(L("report.submitButton")) { onSend() }
                             .bold()
-                            .disabled(isPublic == nil)
+                            .disabled(isForwarded == nil)
                     }
                 }
             }
