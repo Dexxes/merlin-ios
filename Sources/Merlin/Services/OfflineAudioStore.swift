@@ -28,7 +28,7 @@ final class OfflineAudioStore: ObservableObject {
 
     // MARK: – Dateien
 
-    private nonisolated static var directory: URL {
+    nonisolated static var directory: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("OfflineAudio", isDirectory: true)
     }

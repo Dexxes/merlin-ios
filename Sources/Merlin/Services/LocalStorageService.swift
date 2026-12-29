@@ -6,18 +6,21 @@ import Foundation
 ///
 /// Erfasst `Application Support/merlin/` (Artikel-, Bild- und Highlight-Cache,
 /// siehe `ArticleCacheService`/`ImageCacheService`/`HighlightCacheService`,
-/// sowie `ReminderService`) plus `URLCache.shared` (HTTP-Antwort-Cache).
+/// sowie `ReminderService`), das heruntergeladene Vorlese-Audio (`OfflineAudioStore`)
+/// und `URLCache.shared` (HTTP-Antwort-Cache).
 /// Der WKWebView-eigene Cache (`WKWebsiteDataStore`) wird nicht mitgezählt –
 /// dessen Größe lässt sich nur asynchron und ohne Byte-Genauigkeit ermitteln;
 /// `SettingsView.clearCache()` leert ihn aber trotzdem mit.
 enum LocalStorageService {
 
-    /// Bytegröße von `Application Support/merlin/` (rekursiv) + `URLCache.shared`.
+    /// Bytegröße von `Application Support/merlin/` und `OfflineAudio/` (rekursiv) + `URLCache.shared`.
     static func totalCacheBytes() -> Int64 {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory,
                                            in: .userDomainMask)[0]
             .appendingPathComponent("merlin", isDirectory: true)
-        return directorySize(dir) + Int64(URLCache.shared.currentDiskUsage)
+        return directorySize(dir)
+            + directorySize(OfflineAudioStore.directory)
+            + Int64(URLCache.shared.currentDiskUsage)
     }
 
     private static func directorySize(_ url: URL) -> Int64 {
