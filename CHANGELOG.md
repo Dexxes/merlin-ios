@@ -54,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   articles whose audio is on the device.
 
 ### Fixed
+- The local storage figure in the settings now includes downloaded read-aloud audio.
 - Read aloud shows the correct audio length: the finished file is measured
   instead of assuming 64 kbps, and the estimate while loading comes from the
   server (`X-Merlin-Audio-Duration`).
