@@ -587,17 +587,21 @@ struct SettingsView: View {
         }
     }
 
-    /// Löscht alles, was lokal zum angemeldeten Konto gehört. Gemeinsam für
-    /// "Abmelden" und "Cache leeren".
+    /// Löscht alles, was lokal zum angemeldeten Konto gehört (beim Abmelden).
     private static func wipeLocalAccountData() async {
-        PreferencesStore.shared.clearReadingPositions()
-        PreferencesStore.shared.clearCachedListMeta()
         OfflineMutationQueue.shared.removeAll()
         OfflineHighlightQueue.shared.removeAll()
         ProgressSyncQueue.shared.removeAll()
         ProgressSyncQueue.media.removeAll()
         SettingsSyncQueue.shared.reset()
         await ReminderService.shared.removeAll()
+        await clearLocalContent()
+    }
+
+    /// Alles Zwischengespeicherte; offene Änderungen und Erinnerungen bleiben.
+    private static func clearLocalContent() async {
+        PreferencesStore.shared.clearReadingPositions()
+        PreferencesStore.shared.clearCachedListMeta()
         await ArticleCacheService.shared.clear()
         await ImageCacheService.shared.clear()
         await PDFCacheService.shared.clear()
@@ -610,21 +614,17 @@ struct SettingsView: View {
         OfflineAudioStore.shared.purgeExpired()
     }
 
+    /// Leert den Zwischenspeicher. Die Anmeldung bleibt.
     private func clearCache() {
         URLCache.shared.removeAllCachedResponses()
         WKWebsiteDataStore.default().removeData(
             ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),
             modifiedSince: .distantPast
         ) {}
-        CredentialsStore.shared.clearCredentials()
-        nextcloudUrl = "https://"
-        username     = ""
-        appPassword  = ""
-        cacheCleared = true
-        serverStorageUsage = nil
-        serverStorageError = false
+        cacheCleared = false
         Task {
-            await Self.wipeLocalAccountData()
+            await Self.clearLocalContent()
+            cacheCleared = true
             await loadStorageUsage()
         }
     }

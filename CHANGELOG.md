@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- "Clear cache" no longer signs you out. Cached content is removed; reminders and
+  changes not yet synced are kept.
+
 ### Added
 - Card view shows two columns in landscape, on phones and tablets.
 - Sites Merlin cannot read are reported as soon as you save them (share sheet,

@@ -640,10 +640,10 @@
 "settings.account.waitingForBrowser" = "Waiting for browser login…";
 "settings.cache.clearButton" = "Clear Cache";
 "settings.cache.clearDialogConfirm" = "Clear";
-"settings.cache.clearDialogMessage" = "All cached articles and images, reading positions, reminders, changes not yet synced, the reader’s web cache and your login credentials will be deleted. You will be logged out.";
+"settings.cache.clearDialogMessage" = "Cached articles, images, downloaded audio, reading positions and the reader’s web cache are removed from this device. You stay signed in.";
 "settings.cache.clearDialogTitle" = "Clear Cache?";
 "settings.cache.clearedSuccess" = "Cache cleared successfully.";
-"settings.cache.footer" = "Removes all cached articles and images, reading positions, reminders, changes not yet synced, the reader’s web cache and your login credentials. You will be logged out.";
+"settings.cache.footer" = "Removes cached articles, images, reading positions and the reader’s web cache from this device. You stay signed in.";
 "settings.cache.retentionDaysFormat" = "Days to keep: %lld";
 "settings.cache.retentionLabel" = "Cache Retention";
 "settings.cache.retentionOff" = "Keep forever";
