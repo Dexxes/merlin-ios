@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Share a subscription login with other accounts on your server (username or
+  e-mail address), and remove logins shared with you. Needs a server with
+  subscription sharing.
 - Card view shows two columns in landscape, on phones and tablets.
 - Sites Merlin cannot read are reported as soon as you save them (share sheet,
   "+", links in an article), and no article is created. Needs the matching

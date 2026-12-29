@@ -10,6 +10,9 @@ import Observation
 final class SiteCredentialsViewModel {
     private(set) var credentials: [SiteCredentialInfo] = []
     private(set) var availableDomains: [String] = []
+    private(set) var sharingEnabled = false
+    private(set) var shares: [SiteShare] = []
+    private(set) var sharedWithMe: [IncomingSiteShare] = []
     var isLoading = false
     var errorMessage: String?
 
@@ -26,6 +29,9 @@ final class SiteCredentialsViewModel {
             let response = try await MerlinAPI.shared.getSiteCredentials()
             credentials = response.credentials
             availableDomains = response.availableDomains
+            sharingEnabled = response.sharingEnabled ?? false
+            shares = response.shares ?? []
+            sharedWithMe = response.sharedWithMe ?? []
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -47,11 +53,36 @@ final class SiteCredentialsViewModel {
         }
     }
 
+    /// Liefert `true` bei Erfolg, sonst steht die Meldung in `errorMessage`.
+    func share(domain: String, recipient: String) async -> Bool {
+        errorMessage = nil
+        do {
+            try await MerlinAPI.shared.shareSiteCredential(domain: domain, recipient: recipient)
+            await load()
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    func removeShare(id: Int) async {
+        errorMessage = nil
+        do {
+            try await MerlinAPI.shared.deleteSiteShare(id: id)
+            shares.removeAll { $0.id == id }
+            sharedWithMe.removeAll { $0.id == id }
+        } catch {
+            errorMessage = L("siteCredentials.sharing.error.unshareFailed")
+        }
+    }
+
     func delete(domain: String) async {
         errorMessage = nil
         do {
             try await MerlinAPI.shared.deleteSiteCredential(domain: domain)
             credentials.removeAll { $0.domain == domain }
+            shares.removeAll { $0.domain == domain }
         } catch {
             errorMessage = error.localizedDescription
         }

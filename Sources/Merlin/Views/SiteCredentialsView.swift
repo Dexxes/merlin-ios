@@ -12,6 +12,7 @@ struct SiteCredentialsView: View {
     var preselectedDomain: String? = nil
 
     @State private var editingDomain: String? = nil
+    @State private var sharingDomain: String? = nil
     private let genios = GeniosLibraryStore.shared
 
     var body: some View {
@@ -25,15 +26,27 @@ struct SiteCredentialsView: View {
                     Section {
                         ForEach(viewModel.credentials) { credential in
                             credentialRow(credential)
-                        }
-                        .onDelete { indexSet in
-                            for index in indexSet {
-                                let domain = viewModel.credentials[index].domain
-                                Task { await viewModel.delete(domain: domain) }
+                                .swipeActions {
+                                    Button(L("siteCredentials.sharing.remove"), role: .destructive) {
+                                        Task { await viewModel.delete(domain: credential.domain) }
+                                    }
+                                }
+                            ForEach(viewModel.shares.filter { $0.domain == credential.domain }) { share in
+                                shareRow(share)
                             }
                         }
                     } header: {
                         Text(L("siteCredentials.connectedSection"))
+                    }
+                }
+
+                if !viewModel.sharedWithMe.isEmpty {
+                    Section {
+                        ForEach(viewModel.sharedWithMe) { share in
+                            incomingRow(share)
+                        }
+                    } header: {
+                        Text(L("siteCredentials.sharing.sharedWithMeSection"))
                     }
                 }
 
@@ -51,7 +64,8 @@ struct SiteCredentialsView: View {
                     }
                 }
 
-                if viewModel.credentials.isEmpty && viewModel.connectableDomains.isEmpty && !viewModel.isLoading {
+                if viewModel.credentials.isEmpty && viewModel.connectableDomains.isEmpty
+                    && viewModel.sharedWithMe.isEmpty && !viewModel.isLoading {
                     Section {
                         Text(L("siteCredentials.noneYet"))
                             .foregroundStyle(.secondary)
@@ -104,6 +118,12 @@ struct SiteCredentialsView: View {
             )) { wrapped in
                 SiteCredentialEditView(domain: wrapped.domain, viewModel: viewModel)
             }
+            .sheet(item: Binding(
+                get: { sharingDomain.map(IdentifiableDomain.init) },
+                set: { sharingDomain = $0?.domain }
+            )) { wrapped in
+                SiteShareView(domain: wrapped.domain, viewModel: viewModel)
+            }
             .task {
                 await genios.refresh()
                 await viewModel.load()
@@ -123,12 +143,63 @@ struct SiteCredentialsView: View {
                     .foregroundStyle(statusColor(for: credential.status))
             }
             Spacer()
+            if viewModel.sharingEnabled {
+                Button {
+                    viewModel.errorMessage = nil
+                    sharingDomain = credential.domain
+                } label: {
+                    Image(systemName: "person.badge.plus")
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(L("siteCredentials.sharing.share"))
+                .padding(.trailing, 12)
+            }
             Button {
                 editingDomain = credential.domain
             } label: {
                 Image(systemName: "arrow.triangle.2.circlepath")
             }
             .buttonStyle(.borderless)
+        }
+    }
+
+    private func shareRow(_ share: SiteShare) -> some View {
+        HStack {
+            Text(String(format: L("siteCredentials.sharing.sharedWith"), share.name))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Spacer()
+            Button {
+                Task { await viewModel.removeShare(id: share.id) }
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(L("siteCredentials.sharing.stopSharing"))
+        }
+        .padding(.leading, 16)
+    }
+
+    private func incomingRow(_ share: IncomingSiteShare) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(share.domain)
+                Text(String(format: L(share.usable
+                    ? "siteCredentials.sharing.sharedBy"
+                    : "siteCredentials.sharing.sharedByUnusable"), share.owner))
+                    .font(.caption)
+                    .foregroundStyle(share.usable ? Color.secondary : Color.orange)
+            }
+            Spacer()
+            Button {
+                Task { await viewModel.removeShare(id: share.id) }
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(L("siteCredentials.sharing.remove"))
         }
     }
 
@@ -232,6 +303,75 @@ private struct SiteCredentialEditView: View {
                 didSucceed = true
             } else {
                 errorMessage = viewModel.errorMessage
+            }
+        }
+    }
+}
+
+/// Eingabe-Sheet: Abo-Login einer Domain mit einem anderen Konto teilen.
+private struct SiteShareView: View {
+    @Environment(\.dismiss) private var dismiss
+    let domain: String
+    var viewModel: SiteCredentialsViewModel
+
+    @State private var recipient = ""
+    @State private var isSaving = false
+    @State private var errorMessage: String?
+    @FocusState private var recipientFocused: Bool
+
+    private var trimmed: String { recipient.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField(L("siteCredentials.sharing.recipientPlaceholder"), text: $recipient)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .keyboardType(.emailAddress)
+                        .focused($recipientFocused)
+                        .submitLabel(.done)
+                        .onSubmit { share() }
+                } header: {
+                    Text(domain)
+                } footer: {
+                    Text(L("siteCredentials.sharing.hint"))
+                }
+
+                if let errorMessage {
+                    Section {
+                        Label(errorMessage, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.red)
+                    }
+                }
+            }
+            .navigationTitle(L("siteCredentials.sharing.share"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L("common.cancel")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L("siteCredentials.sharing.share")) { share() }
+                        .disabled(trimmed.isEmpty || isSaving)
+                }
+            }
+            .onAppear { recipientFocused = true }
+        }
+    }
+
+    private func share() {
+        guard !isSaving, !trimmed.isEmpty else { return }
+        isSaving = true
+        errorMessage = nil
+        Task {
+            let success = await viewModel.share(domain: domain, recipient: trimmed)
+            isSaving = false
+            if success {
+                dismiss()
+            } else {
+                errorMessage = viewModel.errorMessage
+                viewModel.errorMessage = nil
             }
         }
     }
