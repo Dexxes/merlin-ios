@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The app tour now also offers to share the link to the Firefox add-on.
 - "Clear cache" no longer signs you out. Cached content is removed; reminders and
   changes not yet synced are kept.
 
