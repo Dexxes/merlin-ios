@@ -16,8 +16,8 @@ struct MerlinAppsView: View {
                             Label("Web", systemImage: "globe")
                         }
                     }
-                    shareRow("Firefox", "puzzlepiece.extension", MerlinPlatformLinks.firefox)
-                    shareRow("Edge", "puzzlepiece.extension", MerlinPlatformLinks.edge)
+                    shareRow("Firefox", "globe", MerlinPlatformLinks.firefox)
+                    shareRow("Edge", "globe", MerlinPlatformLinks.edge)
                     shareRow("Thunderbird", "envelope", MerlinPlatformLinks.thunderbird)
                 } footer: {
                     Text(L("settings.apps.footer"))
