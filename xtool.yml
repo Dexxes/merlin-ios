@@ -8,6 +8,9 @@ iconPath: Sources/Merlin/Assets.xcassets/AppIcon.appiconset/AppIcon.png
 # nicht im SwiftPM-Resource-Bundle).
 resources:
   - Sources/Merlin/PrivacyInfo.xcprivacy
+  # Kompilierter Icon-Katalog (helle, dunkle, getönte Variante). xtool hat kein
+  # actool, deshalb liegt er fertig im Repo: scripts/build-appicon.sh (macOS).
+  - AppIcon/Assets.car
 extensions:
   - product: MerlinShare
     bundleID: dev.merlin.app.MerlinShare
