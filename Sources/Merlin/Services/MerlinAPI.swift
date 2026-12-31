@@ -20,6 +20,7 @@ enum MerlinAPIError: LocalizedError {
     /// bewusst NICHT über `.unauthorized` gemappt, da dessen Meldung ("Check username and app
     /// password") sich auf die Merlin-Zugangsdaten selbst bezieht und hier irreführend wäre.
     case siteCredentialLoginFailed(message: String, reason: String?)
+    case siteShareFailed(reason: String)
     case unsupportedSite(domain: String)
     case unknown
 
@@ -33,6 +34,14 @@ enum MerlinAPIError: LocalizedError {
             return String(format: L("api.error.decodingFailed"), Self.describe(e), body)
         case .networkError(let e): return String(format: L("api.error.network"), e.localizedDescription)
         case .siteCredentialLoginFailed(let message, _): return message
+        case .siteShareFailed(let reason):
+            switch reason {
+            case "not_found": return L("siteCredentials.sharing.error.notFound")
+            case "self":      return L("siteCredentials.sharing.error.self")
+            case "exists":    return L("siteCredentials.sharing.error.exists")
+            case "disabled":  return L("siteCredentials.sharing.error.disabled")
+            default:          return L("siteCredentials.sharing.error.shareFailed")
+            }
         case .unsupportedSite(let domain):
             return String(format: L("articleReader.unsupportedSiteBanner.message"), domain)
         case .unknown:             return L("api.error.unknown")
@@ -179,6 +188,25 @@ struct SiteCredentialsResponse: Decodable {
     let credentials: [SiteCredentialInfo]
     /// Alle Domains, die überhaupt Paywall-Login unterstützen (Bundle-Config mit <login>-Sektion).
     let availableDomains: [String]
+    // Freigaben: fehlen bei Servern ohne Abo-Teilen.
+    let sharingEnabled: Bool?
+    let shares: [SiteShare]?
+    let sharedWithMe: [IncomingSiteShare]?
+}
+
+/// Eigene Freigabe eines Abo-Logins; `name` ist der Anzeigename des Empfängers.
+struct SiteShare: Decodable, Identifiable {
+    let id: Int
+    let domain: String
+    let name: String
+}
+
+/// Freigabe, die ein anderes Konto mit diesem geteilt hat.
+struct IncomingSiteShare: Decodable, Identifiable {
+    let id: Int
+    let domain: String
+    let owner: String
+    let usable: Bool
 }
 
 // MARK: – API service
@@ -608,6 +636,32 @@ actor MerlinAPI {
     func getSiteCredentials() async throws -> SiteCredentialsResponse {
         let req = try makeRequest("/user/site-credentials")
         return try await perform(req)
+    }
+
+    /// Gibt das eigene Login für `domain` an ein anderes Konto frei (Anmeldename oder E-Mail).
+    /// Wirft `.siteShareFailed` mit dem `reason` des Servers.
+    func shareSiteCredential(domain: String, recipient: String) async throws {
+        var req = try makeRequest("/user/site-credentials/\(domain)/shares", method: "POST")
+        req.httpBody = try JSONSerialization.data(withJSONObject: ["recipient": recipient])
+        let (data, response): (Data, URLResponse)
+        do {
+            (data, response) = try await URLSession.shared.data(for: req)
+        } catch {
+            throw MerlinAPIError.networkError(error)
+        }
+        guard let http = response as? HTTPURLResponse else { throw MerlinAPIError.unknown }
+        guard !(200...299).contains(http.statusCode) else { return }
+        struct ErrorBody: Decodable { let reason: String? }
+        if let reason = (try? JSONDecoder().decode(ErrorBody.self, from: data))?.reason {
+            throw MerlinAPIError.siteShareFailed(reason: reason)
+        }
+        throw MerlinAPIError.serverError(http.statusCode)
+    }
+
+    /// Zurücknehmen (Inhaber) oder entfernen (Empfänger).
+    func deleteSiteShare(id: Int) async throws {
+        let req = try makeRequest("/user/site-credential-shares/\(id)", method: "DELETE")
+        _ = try await performRaw(req)
     }
 
     /// Bibliotheken mit GENIOS eBib (GET /genios-libraries).
