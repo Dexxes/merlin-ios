@@ -54,6 +54,11 @@ let shareResources: [Resource] = assetsResources + [
 let readExclude: [String] = ["Info.plist", "PrivacyInfo.xcprivacy", "BundleRoot"]
 let readResources: [Resource] = [.process("Resources")]
 
+// xtool 1.x links an extension with _NSExtensionMain as entry point, so no
+// code references its principal class and the linker can leave it out. The
+// system then shows an empty white sheet. -ObjC keeps every Objective-C class.
+let extensionLinkerSettings: [LinkerSetting] = [.unsafeFlags(["-Xlinker", "-ObjC"])]
+
 let targets: [Target] = sharedTargets + [
     .target(
         name: "Merlin",
@@ -65,13 +70,15 @@ let targets: [Target] = sharedTargets + [
         name: "MerlinShare",
         dependencies: ["MerlinShared"],
         exclude: shareExclude,
-        resources: shareResources
+        resources: shareResources,
+        linkerSettings: extensionLinkerSettings
     ),
     .target(
         name: "MerlinRead",
         dependencies: ["MerlinShared"],
         exclude: readExclude,
-        resources: readResources
+        resources: readResources,
+        linkerSettings: extensionLinkerSettings
     ),
 ]
 
