@@ -640,10 +640,10 @@
 "settings.account.waitingForBrowser" = "Warte auf Anmeldung im Browser…";
 "settings.cache.clearButton" = "Cache leeren";
 "settings.cache.clearDialogConfirm" = "Leeren";
-"settings.cache.clearDialogMessage" = "Alle zwischengespeicherten Artikel und Bilder, Lesepositionen, Erinnerungen, noch nicht übertragene Änderungen, der Web-Cache des Readers und deine Zugangsdaten werden gelöscht. Du wirst abgemeldet.";
+"settings.cache.clearDialogMessage" = "Zwischengespeicherte Artikel, Bilder, heruntergeladene Audios, Lesepositionen und der Web-Cache des Readers werden von diesem Gerät entfernt. Du bleibst angemeldet.";
 "settings.cache.clearDialogTitle" = "Cache leeren?";
 "settings.cache.clearedSuccess" = "Cache erfolgreich geleert.";
-"settings.cache.footer" = "Entfernt alle zwischengespeicherten Artikel und Bilder, Lesepositionen, Erinnerungen, noch nicht übertragene Änderungen, den Web-Cache des Readers und deine Zugangsdaten. Du wirst abgemeldet.";
+"settings.cache.footer" = "Entfernt zwischengespeicherte Artikel, Bilder, Lesepositionen und den Web-Cache des Readers von diesem Gerät. Du bleibst angemeldet.";
 "settings.cache.retentionDaysFormat" = "Aufbewahren (Tage): %lld";
 "settings.cache.retentionLabel" = "Aufbewahrungsdauer";
 "settings.cache.retentionOff" = "Unbegrenzt aufbewahren";
