@@ -431,7 +431,6 @@
 "settings.account.urlLabel" = "URL";
 "settings.account.urlPlaceholder" = "https://cloud.example.com";
 "settings.account.waitingForBrowser" = "Warte auf Anmeldung im Browser…";
-"settings.apps.footer" = "Erweiterungen installierst du am Rechner. Teile dir dafür den Link.";
 "settings.apps.title" = "Merlin-Apps und Erweiterungen";
 "settings.cache.clearButton" = "Cache leeren";
 "settings.cache.clearDialogConfirm" = "Leeren";

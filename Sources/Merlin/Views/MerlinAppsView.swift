@@ -1,27 +1,20 @@
 import SwiftUI
 
-/// „Merlin-Apps und Erweiterungen“ aus dem Zahnrad-Menü der Artikelliste. Die
-/// Web-Oberfläche öffnet sich, Erweiterungen installiert man am Rechner, deshalb
-/// wird ihr Store-Link geteilt. Die Zeilen heißen nach der Plattform,
-/// Eigennamen werden nicht übersetzt.
+/// „Merlin-Apps und Erweiterungen“ aus dem Zahnrad-Menü der Artikelliste. Jede
+/// Zeile öffnet ihren Link im Standardbrowser. Die Zeilen heißen nach der
+/// Plattform, Eigennamen werden nicht übersetzt.
 struct MerlinAppsView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    if let web = MerlinPlatformLinks.web {
-                        Link(destination: web) {
-                            Label("Web", systemImage: "globe")
-                        }
-                    }
-                    shareRow("Firefox", "globe", MerlinPlatformLinks.firefox)
-                    shareRow("Edge", "globe", MerlinPlatformLinks.edge)
-                    shareRow("Thunderbird", "envelope", MerlinPlatformLinks.thunderbird)
-                } footer: {
-                    Text(L("settings.apps.footer"))
+                if let web = MerlinPlatformLinks.web {
+                    linkRow("Web", "globe", web)
                 }
+                linkRow("Firefox", "globe", MerlinPlatformLinks.firefox)
+                linkRow("Edge", "globe", MerlinPlatformLinks.edge)
+                linkRow("Thunderbird", "envelope", MerlinPlatformLinks.thunderbird)
             }
             .navigationTitle(L("settings.apps.title"))
             .navigationBarTitleDisplayMode(.inline)
@@ -33,8 +26,8 @@ struct MerlinAppsView: View {
         }
     }
 
-    private func shareRow(_ title: String, _ icon: String, _ url: URL) -> some View {
-        ShareLink(item: url) {
+    private func linkRow(_ title: String, _ icon: String, _ url: URL) -> some View {
+        Link(destination: url) {
             Label(title, systemImage: icon)
         }
     }
