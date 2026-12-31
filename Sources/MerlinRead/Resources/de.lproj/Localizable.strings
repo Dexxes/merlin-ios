@@ -543,6 +543,7 @@
 "onboarding.buttons.getStarted" = "Los geht's";
 "onboarding.buttons.skip" = "Tour überspringen";
 "onboarding.crossPromo.body" = "Speichere unterwegs über das Teilen-Menü, am Rechner im Browser und aus E-Mails in Thunderbird. Lies dann auf jedem Gerät weiter, wo du aufgehört hast, mit denselben Markierungen und Tags.";
+"onboarding.crossPromo.edge" = "Edge: Seiten und Links speichern";
 "onboarding.crossPromo.firefox" = "Firefox: Seiten und Links speichern";
 "onboarding.crossPromo.shareLink" = "Link teilen";
 "onboarding.crossPromo.thunderbird" = "Thunderbird: Links und ganze E-Mails speichern";
@@ -639,6 +640,8 @@
 "settings.account.urlLabel" = "URL";
 "settings.account.urlPlaceholder" = "https://cloud.example.com";
 "settings.account.waitingForBrowser" = "Warte auf Anmeldung im Browser…";
+"settings.apps.footer" = "Erweiterungen installierst du am Rechner. Teile dir dafür den Link.";
+"settings.apps.title" = "Merlin-Apps und Erweiterungen";
 "settings.cache.clearButton" = "Cache leeren";
 "settings.cache.clearDialogConfirm" = "Leeren";
 "settings.cache.clearDialogMessage" = "Zwischengespeicherte Artikel, Bilder, heruntergeladene Audios, Lesepositionen und der Web-Cache des Readers werden von diesem Gerät entfernt. Du bleibst angemeldet.";

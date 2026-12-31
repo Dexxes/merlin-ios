@@ -147,12 +147,13 @@ private func makeTourSteps(retentionBody: String, isCardView: Bool,
         && (showGenios || !$0.showsGeniosChooser)
 } }
 
-/// Store-Seiten der anderen Merlin-Apps für den Schritt „Merlin entfaltet sich
-/// im Zusammenspiel“. Nur, was es öffentlich gibt: Chrome ist unveröffentlicht.
+/// Store-Seiten der anderen Merlin-Apps für den Tour-Schritt „Merlin entfaltet sich
+/// im Zusammenspiel“ und die Einstellungen (`MerlinAppsView`). Nur, was es öffentlich gibt: Chrome ist unveröffentlicht.
 /// Android wird hier bewusst nicht genannt (App Review Guideline 2.3.10).
 /// Der AMO-Link hat keine Sprache im Pfad, AMO wählt sie selbst.
-private enum MerlinPlatformLinks {
+enum MerlinPlatformLinks {
     static let firefox = URL(string: "https://addons.mozilla.org/firefox/addon/merlin-leseliste/")!
+    static let edge = URL(string: "https://microsoftedge.microsoft.com/addons/detail/merlin-leseliste/lmjhhgkmajnifnbjpoadmholldfafhjg")!
     static let thunderbird = URL(string: "https://addons.thunderbird.net/thunderbird/addon/merlin/")!
 
     /// Web-Oberfläche auf dem angemeldeten Server: bei Nextcloud die App unter

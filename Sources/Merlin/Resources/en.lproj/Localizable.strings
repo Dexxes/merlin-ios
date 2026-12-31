@@ -317,6 +317,7 @@
 "onboarding.accentColor.custom" = "Accent Color";
 "onboarding.accentColor.title" = "Your Accent Color";
 "onboarding.crossPromo.body" = "Save from the share menu on the go, in the browser on your computer and from emails in Thunderbird. Then keep reading on any device where you left off, with the same highlights and tags.";
+"onboarding.crossPromo.edge" = "Edge: save pages and links";
 "onboarding.crossPromo.firefox" = "Firefox: save pages and links";
 "onboarding.crossPromo.shareLink" = "Share link";
 "onboarding.crossPromo.thunderbird" = "Thunderbird: save links and entire emails";
@@ -430,6 +431,8 @@
 "settings.account.urlLabel" = "URL";
 "settings.account.urlPlaceholder" = "https://cloud.example.com";
 "settings.account.waitingForBrowser" = "Waiting for browser login…";
+"settings.apps.footer" = "Extensions are installed on your computer. Share the link to get it there.";
+"settings.apps.title" = "Merlin apps and extensions";
 "settings.cache.clearButton" = "Clear Cache";
 "settings.cache.clearDialogConfirm" = "Clear";
 "settings.cache.clearDialogMessage" = "Cached articles, images, downloaded audio, reading positions and the reader’s web cache are removed from this device. You stay signed in.";
