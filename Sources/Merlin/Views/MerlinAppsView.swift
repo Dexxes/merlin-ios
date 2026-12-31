@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// „Merlin-Apps und Erweiterungen“ aus dem Zahnrad-Menü der Artikelliste. Jede
-/// Zeile öffnet ihren Link im Standardbrowser. Die Zeilen heißen nach der
+/// Zeile öffnet ihren Link im Standardbrowser, das Symbol rechts teilt ihn. Die Zeilen heißen nach der
 /// Plattform, Eigennamen werden nicht übersetzt.
 struct MerlinAppsView: View {
     @Environment(\.dismiss) private var dismiss
@@ -27,8 +27,18 @@ struct MerlinAppsView: View {
     }
 
     private func linkRow(_ title: String, _ icon: String, _ url: URL) -> some View {
-        Link(destination: url) {
-            Label(title, systemImage: icon)
+        // .borderless, sonst löste ein Tipp auf die Zeile beide Aktionen aus.
+        HStack {
+            Link(destination: url) {
+                Label(title, systemImage: icon)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            ShareLink(item: url) {
+                Image(systemName: "square.and.arrow.up")
+            }
+            .accessibilityLabel("\(L("onboarding.crossPromo.shareLink")): \(title)")
         }
+        .buttonStyle(.borderless)
     }
 }
