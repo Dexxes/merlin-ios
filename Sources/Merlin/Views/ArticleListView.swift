@@ -44,6 +44,7 @@ struct ArticleListView: View {
     @FocusState private var cardSearchFocused: Bool
     @State private var statusBarHeight: CGFloat = 0
     @State private var showReminders = false
+    @State private var showMerlinApps = false
     @State private var showTagSheet = false
     /// Breiter als hoch: Kartenansicht zweispaltig.
     @State private var isLandscape = false
@@ -216,6 +217,7 @@ struct ArticleListView: View {
             if playing, piperTTS.isPlaying { piperTTS.pause() }
         }
         .sheet(isPresented: $showReminders) { RemindersView() }
+        .sheet(isPresented: $showMerlinApps) { MerlinAppsView() }
         .sheet(isPresented: $showTagSheet) {
             TagNavigationSheet(viewModel: viewModel)
                 .presentationDetents([.medium, .large])
@@ -692,6 +694,9 @@ struct ArticleListView: View {
                         }
                         Button { showSettings = true } label: {
                             Label(L("common.settings"), systemImage: "gearshape")
+                        }
+                        Button { showMerlinApps = true } label: {
+                            Label(L("settings.apps.title"), systemImage: "laptopcomputer.and.iphone")
                         }
                         Button {
                             withAnimation(.easeInOut(duration: 0.2)) { isCardView.toggle() }

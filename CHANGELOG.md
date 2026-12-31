@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   changes not yet synced are kept.
 
 ### Added
+- New menu entry “Merlin apps and extensions” in the article list with links to the other Merlin platforms.
 - Share a subscription login with other accounts on your server (username or
   e-mail address), and remove logins shared with you. Needs a server with
   subscription sharing.
