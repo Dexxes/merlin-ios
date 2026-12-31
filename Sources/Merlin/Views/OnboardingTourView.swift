@@ -148,10 +148,11 @@ private func makeTourSteps(retentionBody: String, isCardView: Bool,
 } }
 
 /// Store-Seiten der anderen Merlin-Apps für den Schritt „Merlin entfaltet sich
-/// im Zusammenspiel“. Nur, was es öffentlich gibt: Die Firefox-Erweiterung ist
-/// noch nicht gelistet, Chrome unveröffentlicht. Android wird hier bewusst
-/// nicht genannt (App Review Guideline 2.3.10).
+/// im Zusammenspiel“. Nur, was es öffentlich gibt: Chrome ist unveröffentlicht.
+/// Android wird hier bewusst nicht genannt (App Review Guideline 2.3.10).
+/// Der AMO-Link hat keine Sprache im Pfad, AMO wählt sie selbst.
 private enum MerlinPlatformLinks {
+    static let firefox = URL(string: "https://addons.mozilla.org/firefox/addon/merlin-leseliste/")!
     static let thunderbird = URL(string: "https://addons.thunderbird.net/thunderbird/addon/merlin/")!
 
     /// Web-Oberfläche auf dem angemeldeten Server: bei Nextcloud die App unter
@@ -1325,6 +1326,11 @@ struct OnboardingTourView: View {
             if let web = MerlinPlatformLinks.web {
                 crossPromoRow(icon: "globe", text: L("onboarding.crossPromo.web")) {
                     Link(destination: web) { crossPromoActionLabel(L("onboarding.crossPromo.webAction")) }
+                }
+            }
+            crossPromoRow(icon: "puzzlepiece.extension", text: L("onboarding.crossPromo.firefox")) {
+                ShareLink(item: MerlinPlatformLinks.firefox) {
+                    crossPromoActionLabel(L("onboarding.crossPromo.shareLink"))
                 }
             }
             crossPromoRow(icon: "envelope", text: L("onboarding.crossPromo.thunderbird")) {

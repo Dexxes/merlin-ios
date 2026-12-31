@@ -317,6 +317,7 @@
 "onboarding.accentColor.custom" = "Accent Color";
 "onboarding.accentColor.title" = "Your Accent Color";
 "onboarding.crossPromo.body" = "Save from the share menu on the go, in the browser on your computer and from emails in Thunderbird. Then keep reading on any device where you left off, with the same highlights and tags.";
+"onboarding.crossPromo.firefox" = "Firefox: save pages and links";
 "onboarding.crossPromo.shareLink" = "Share link";
 "onboarding.crossPromo.thunderbird" = "Thunderbird: save links and entire emails";
 "onboarding.crossPromo.title" = "Merlin is better together";
