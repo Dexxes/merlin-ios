@@ -355,15 +355,6 @@ struct SettingsView: View {
                     Text(L("settings.storage.footer"))
                 }
 
-                // MARK: - Other Merlin apps
-                Section {
-                    NavigationLink {
-                        MerlinAppsView()
-                    } label: {
-                        Label(L("settings.apps.title"), systemImage: "laptopcomputer.and.iphone")
-                    }
-                }
-
                 // MARK: - About
                 Section {
                     HStack {
