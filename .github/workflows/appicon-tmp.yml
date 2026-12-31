@@ -1,0 +1,19 @@
+name: appicon-tmp
+on:
+  push:
+    branches: [claude/project-thread-b1ilfu]
+    paths: [.github/workflows/appicon-tmp.yml]
+permissions:
+  contents: write
+jobs:
+  actool:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/build-appicon.sh
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add AppIcon/Assets.car
+          git commit -m "AppIcon/Assets.car mit actool erzeugt"
+          git push
