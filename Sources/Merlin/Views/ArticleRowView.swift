@@ -27,7 +27,8 @@ struct ArticleRowView: View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Text(article.displayTitle)
+                    Text(ReaderHyphenation.softHyphenated(article.displayTitle, context: article.hyphenationContext))
+                        .accessibilityLabel(article.displayTitle)
                         .font(.body)
                         .fontWeight(.semibold)
                         .foregroundStyle(.primary)

@@ -213,6 +213,11 @@ struct Article: Identifiable, Codable, Equatable {
         title.isEmpty ? url : title
     }
 
+    /// Text, aus dem die Sprache für die Silbentrennung erkannt wird.
+    var hyphenationContext: String {
+        [title, excerpt ?? ""].joined(separator: " ")
+    }
+
     var displaySiteName: String {
         siteName ?? URL(string: url)?.host ?? url
     }

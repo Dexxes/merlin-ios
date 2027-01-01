@@ -77,7 +77,8 @@ struct RemindersView: View {
             }
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(reminder.articleTitle)
+                Text(ReaderHyphenation.softHyphenated(reminder.articleTitle, context: reminder.articleTitle))
+                    .accessibilityLabel(reminder.articleTitle)
                     .font(.subheadline.weight(.medium))
                     .lineLimit(2)
                 HStack(spacing: 4) {
