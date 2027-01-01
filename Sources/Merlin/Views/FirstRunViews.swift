@@ -346,8 +346,7 @@ private struct SetupStepView: View {
     }
 
     private var page: some View {
-        // „Später“ statt „Überspringen“: dafür gibt es noch keinen eigenen Text.
-        FirstRunPage(skipTitle: L("firstRun.article.later"), onSkip: skip) {
+        FirstRunPage(skipTitle: L("firstRun.setup.skip"), onSkip: skip) {
             Label(L("firstRun.setup.loggedIn"), systemImage: "checkmark")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.green)

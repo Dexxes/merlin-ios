@@ -854,7 +854,7 @@ class ShareViewController: UIViewController {
                 PendingShare.add(url, to: defaults)
                 showNotice(title: L("firstRun.pendingShare.title"), message: L("firstRun.pendingShare.message"))
             } else {
-                showNotice(title: L("common.login"), message: L("firstRun.connect.title"))
+                showNotice(title: L("common.login"), message: L("firstRun.pendingShare.filesMessage"))
             }
         }
     }
