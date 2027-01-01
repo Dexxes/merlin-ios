@@ -1,4 +1,5 @@
 import Foundation
+import MerlinShared
 import Network
 
 // MARK: – Mutation types
@@ -23,8 +24,12 @@ struct PendingMutation: Codable, Identifiable {
     /// the tag IDs the user explicitly acted on.
     let addTagIds: [Int]?
     let removeTagIds: [Int]?
+    /// Zeitpunkt und Ort des Tippens für die Lesestatistik (nur .toggleArchive).
+    let context: StatsContext?
 
-    init(articleId: Int, kind: PendingMutationKind, addTagIds: [Int]? = nil, removeTagIds: [Int]? = nil) {
+    init(articleId: Int, kind: PendingMutationKind, addTagIds: [Int]? = nil, removeTagIds: [Int]? = nil,
+         context: StatsContext? = nil) {
+        self.context      = context
         self.id           = UUID()
         self.articleId    = articleId
         self.kind         = kind
@@ -158,7 +163,7 @@ final class OfflineMutationQueue: @unchecked Sendable {
             do {
                 switch mutation.kind {
                 case .toggleArchive:
-                    let updated = try await MerlinAPI.shared.toggleArchive(mutation.articleId)
+                    let updated = try await MerlinAPI.shared.toggleArchive(mutation.articleId, context: mutation.context)
                     // Mirror ArticlesViewModel's online path: keep the cache's
                     // archivedAt/eviction bookkeeping in sync, and drop cached
                     // images for articles that ended up archived — otherwise

@@ -181,6 +181,19 @@ Die Hauptapp registriert das Schema `merlin` (`Info.plist`), `MerlinApp` reicht 
 
 ---
 
+## Lesestatistik
+
+Speichern und Archivieren erfasst der Server selbst (`/api/stats`, merlin-server). App und
+Teilen-Menü liefern Gerät und Zeitpunkt mit (`MerlinShared/StatsContext.swift`) und, nur wenn
+eingeschaltet, den Standort (`MerlinShared/StatsLocator.swift`, CoreLocation). Die App misst die
+Lesedauer (`Services/StatsService.swift`, `ReadingSession`) und zeigt die Auswertung in
+`Views/StatisticsView.swift` (Einstellungen → Statistik). Ob eine Share-Extension den Standort
+bekommt, ist noch auf keinem Gerät geprüft.
+
+Die Karte der Orte (`Views/StatsMap.swift`) ist eine `WKWebView` mit dem mitgelieferten Leaflet 1.9.4
+(`Resources/leaflet`, BSD-2-Clause; `stats-map.js` zeichnet, gleichlautend in merlin-android). Aus dem
+Netz kommen nur die Kacheln von tile.openstreetmap.org, mit eigener Kennung und ohne Referer.
+
 ## Architektur-Überblick
 
 Die App folgt einem klaren MVVM-Muster mit Offline-First-Erweiterungen:

@@ -3171,6 +3171,11 @@ struct ArticleReaderView: View {
         .onDisappear {
             persistScrollProgress(flush: true)
         }
+        .modifier(ReadingSessionModifier(
+            articleId: article.id,
+            progress: Double(scrollProgress),
+            playing: piperTTS.isPlaying || audio.isPlaying || (autoScroll.isActive && !autoScroll.isPaused)
+        ))
         .onChange(of: scenePhase) { old, new in
             // Backgrounding (Home-Button, App-Wechsel, Sperrbildschirm, eingehender
             // Anruf) entfernt die View NICHT aus der Hierarchie – `.onDisappear`
@@ -6468,6 +6473,32 @@ private struct OfflineAudioDialogs: ViewModifier {
                 Button(L("common.ok"), role: .cancel) {}
             } message: {
                 Text(store.errorMessage ?? "")
+            }
+    }
+}
+
+/// Zählt die Lesezeit für die Statistik, siehe `ReadingSession`.
+private struct ReadingSessionModifier: ViewModifier {
+    let articleId: Int
+    let progress: Double
+    let playing: Bool
+
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var session = ReadingSession()
+
+    func body(content: Content) -> some View {
+        content
+            .task(id: articleId) {
+                session.progress = progress
+                session.playing = playing
+                await session.run(articleId: articleId)
+                session.flush()
+            }
+            .onChange(of: progress) { _, value in session.progress = value }
+            .onChange(of: playing) { _, value in session.playing = value }
+            .onChange(of: scenePhase) { _, phase in
+                session.visible = phase == .active
+                if phase != .active && !session.playing { session.flush() }
             }
     }
 }
