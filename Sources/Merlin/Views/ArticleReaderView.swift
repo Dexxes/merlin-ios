@@ -5861,8 +5861,8 @@ private struct HandsFreeLifecycle: ViewModifier {
 // MARK: – Installierte Schriften
 
 /// Durchsuchbare Liste aller installierten Schriftfamilien, jede in ihrer eigenen Schrift.
-/// Gegenstück zu `InstalledFontPickerDialog` unter Android.
-private struct InstalledFontPickerView: View {
+/// Gegenstück zu `InstalledFontPickerDialog` unter Android. Auch in den Einstellungen („Lesen“).
+struct InstalledFontPickerView: View {
     @Binding var selection: String?
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
