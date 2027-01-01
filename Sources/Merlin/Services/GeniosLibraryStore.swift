@@ -77,9 +77,15 @@ final class GeniosLibraryStore {
         Task { await push() }
     }
 
-    /// Vermerkt, dass nach dem Ausweis gefragt wurde; die Web-Oberfläche fragt dann nicht mehr.
-    func markAsked() async {
-        try? await MerlinAPI.shared.updateSettings(["geniosAsked": "1"])
+    /// Vergisst Liste, Auswahl und eine noch nicht übertragene Änderung
+    /// (beim Abmelden).
+    func reset() {
+        for key in [Key.libraries, Key.selected, Key.pending] {
+            defaults.removeObject(forKey: key)
+        }
+        libraries = []
+        selectedIDs = []
+        loadError = nil
     }
 
     private func push() async {

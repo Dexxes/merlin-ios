@@ -56,7 +56,7 @@ xtool dev
 
 ## Configuration
 
-On first launch, connect the app to your Nextcloud instance either via the built-in Login Flow v2 (recommended) or by entering a username and [app password](https://docs.nextcloud.com/server/latest/user_manual/en/session_management.html#managing-devices) manually in Settings.
+On first launch, connect the app to your Nextcloud instance or Merlin server via the built-in Login Flow v2. The setup screens guide you through it.
 
 ## Project structure
 

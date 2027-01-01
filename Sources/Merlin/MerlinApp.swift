@@ -120,6 +120,29 @@ private struct SplashView: View {
     }
 }
 
+// MARK: – Wurzel
+
+/// Ersteinrichtung bzw. Anmeldung oder die Artikelliste.
+private struct RootView: View {
+    @Environment(ArticlesViewModel.self) private var viewModel
+    private let firstRun = FirstRunStore.shared
+
+    var body: some View {
+        Group {
+            if firstRun.screen == .main {
+                ArticleListView()
+            } else {
+                FirstRunView()
+            }
+        }
+        // Ohne Anmeldung geteilte Links speichern, sobald angemeldet. Eigener
+        // Task: ein Schrittwechsel darf das Speichern nicht abbrechen.
+        .onChange(of: firstRun.screen, initial: true) { _, _ in
+            Task { await PendingShareSaver.run(viewModel: viewModel) }
+        }
+    }
+}
+
 // MARK: – App
 
 @main
@@ -157,11 +180,12 @@ struct MerlinApp: App {
     var body: some Scene {
         WindowGroup {
             ZStack {
-                ArticleListView()
+                RootView()
                     .environment(sharedViewModel)
                     .environment(AppNavigator.shared)
 
-                if splashVisible {
+                // Während der Ersteinrichtung gibt es nichts zu laden.
+                if splashVisible, FirstRunStore.shared.screen == .main {
                     SplashView(showOfflinePrompt: showOfflinePrompt) {
                         showOfflinePrompt = false
                         sharedViewModel.continueOffline()
@@ -176,7 +200,9 @@ struct MerlinApp: App {
             .onChange(of: scenePhase, initial: true) { _, phase in
                 switch phase {
                 case .active:
+                    FirstRunStore.shared.refresh()
                     Task {
+                        await PendingShareSaver.run(viewModel: sharedViewModel)
                         await ReminderService.shared.sync()
                         await ReminderService.shared.requestPermissionIfNeeded()
                     }
@@ -199,12 +225,7 @@ struct MerlinApp: App {
                 // Reader/Fortschrittsbalken bis zum ersten Settings-Besuch noch die
                 // alte/lokale Akzentfarbe statt der zuletzt vom Server gesetzten.
                 let startFilter = sharedViewModel.selectedFilter
-                if CredentialsStore.shared.isConfigured,
-                   let serverSettings = try? await MerlinAPI.shared.getSettings() {
-                    PreferencesStore.shared.loadFromServer(serverSettings)
-                    await GeniosLibraryStore.shared.refresh()
-                    RetentionStore.shared.apply(serverSettings)
-
+                if CredentialsStore.shared.isConfigured, await ServerSettings.pull() {
                     // `sharedViewModel.selectedFilter` wurde oben beim App-Start synchron aus dem
                     // lokalen Cache initialisiert (siehe `ArticlesViewModel.selectedFilter`-Property),
                     // BEVOR dieser Block läuft – und `ArticleListView` lädt parallel dazu in ihrem

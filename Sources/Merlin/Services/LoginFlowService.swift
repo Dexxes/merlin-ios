@@ -21,12 +21,30 @@ final class LoginFlowService: ObservableObject {
 
         var errorDescription: String? {
             switch self {
-            case .invalidServerUrl: return "Invalid server URL"
-            case .noMerlinServer: return L("settings.ios.noMerlinServer")
-            case .serverError(let msg): return msg
-            case .timeout: return "Login timed out. Please try again."
-            case .cancelled: return "Login was cancelled."
+            case .invalidServerUrl: return L("firstRun.connect.invalidUrl")
+            case .noMerlinServer: return L("firstRun.connect.noServer")
+            case .serverError: return L("firstRun.connect.serverError")
+            case .timeout: return L("firstRun.connect.timeout")
+            case .cancelled: return nil
             }
+        }
+    }
+
+    /// Text zum Anzeigen; `nil`, wenn abgebrochen wurde.
+    static func userMessage(for error: Error) -> String? {
+        switch error {
+        case is CancellationError:
+            return nil
+        case let error as LoginFlowError:
+            return error.errorDescription
+        case let error as URLError:
+            switch error.code {
+            case .cancelled: return nil
+            case .badURL, .unsupportedURL: return L("firstRun.connect.invalidUrl")
+            default: return L("firstRun.connect.offline")
+            }
+        default:
+            return L("firstRun.connect.serverError")
         }
     }
 
@@ -44,10 +62,14 @@ final class LoginFlowService: ObservableObject {
         isLoading = true
         defer { isLoading = false }
 
-        var base = serverUrl
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: "/+$", with: "", options: .regularExpression)
+        var base = serverUrl.trimmingCharacters(in: .whitespacesAndNewlines)
         if !base.contains("://") { base = "https://" + base }
+        base = base.replacingOccurrences(of: "/+$", with: "", options: .regularExpression)
+        // "https://" allein verliert oben seine Schrägstriche.
+        guard base.contains("://"), !base.contains(" "),
+              URLComponents(string: base)?.host?.isEmpty == false else {
+            throw LoginFlowError.invalidServerUrl
+        }
 
         // Servertyp selbst erkennen; er bestimmt Start-URL und API-Präfix.
         guard let kind = try await ServerDetection.detect(baseURL: base, fetch: Self.fetchOrNil) else {
@@ -126,12 +148,19 @@ final class LoginFlowService: ObservableObject {
         while Date() < deadline {
             try Task.checkCancellation()
 
-            if let result = try await attemptPoll(endpoint: endpoint, token: token) {
-                CredentialsStore.shared.nextcloudUrl = result.server
-                CredentialsStore.shared.username     = result.loginName
-                CredentialsStore.shared.appPassword  = result.appPassword
-                loginURL = nil
-                return
+            do {
+                if let result = try await attemptPoll(endpoint: endpoint, token: token) {
+                    CredentialsStore.shared.nextcloudUrl = result.server
+                    CredentialsStore.shared.username     = result.loginName
+                    CredentialsStore.shared.appPassword  = result.appPassword
+                    loginURL = nil
+                    return
+                }
+            } catch is URLError {
+                // Kurzer Netzfehler (auch nach dem Wechsel in eine andere App):
+                // bis zum Zeitlimit weiter fragen. Ein Abbruch kommt ebenfalls
+                // als URLError an und fällt unten heraus.
+                try Task.checkCancellation()
             }
 
             try await Task.sleep(for: .seconds(interval))
