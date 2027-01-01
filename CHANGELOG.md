@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Titles and teasers are hyphenated: in the article list, the reader header and the reminders.
+
 ### Fixed
 - Builds with xtool 1.x: the share sheet and "Read in Merlin" keep their code, so
   they no longer risk opening as an empty white sheet.

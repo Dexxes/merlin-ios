@@ -116,7 +116,8 @@ struct ArticleCardView: View {
             // Text content
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 4) {
-                    Text(article.displayTitle)
+                    Text(ReaderHyphenation.softHyphenated(article.displayTitle, context: article.hyphenationContext))
+                        .accessibilityLabel(article.displayTitle)
                         .font(.subheadline)
                         .fontWeight(.semibold)
                         .foregroundStyle(.primary)

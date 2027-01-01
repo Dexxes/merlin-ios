@@ -3624,7 +3624,8 @@ struct ArticleReaderView: View {
                     }
 
                     // ── Titel ──
-                    Text(current.displayTitle)
+                    Text(ReaderHyphenation.softHyphenated(current.displayTitle, context: current.hyphenationContext))
+                        .accessibilityLabel(current.displayTitle)
                         .font(headerFont(size: CGFloat(fontSize) * 1.7, weight: .heavy, design: design))
                         .tracking(-0.6)
                         .foregroundStyle(onAccent)
@@ -3632,7 +3633,8 @@ struct ArticleReaderView: View {
 
                     // ── Teaser ──
                     if let ex = current.excerpt, !ex.isEmpty {
-                        Text(ex)
+                        Text(ReaderHyphenation.softHyphenated(ex, context: current.hyphenationContext))
+                            .accessibilityLabel(ex)
                             .font(headerFont(size: CGFloat(fontSize), weight: .medium, design: design))
                             .foregroundStyle(onAccent)
                             .fixedSize(horizontal: false, vertical: true)
