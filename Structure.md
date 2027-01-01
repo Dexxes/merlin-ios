@@ -190,6 +190,10 @@ Lesedauer (`Services/StatsService.swift`, `ReadingSession`) und zeigt die Auswer
 `Views/StatisticsView.swift` (Einstellungen → Statistik). Ob eine Share-Extension den Standort
 bekommt, ist noch auf keinem Gerät geprüft.
 
+Die Karte der Orte (`Views/StatsMap.swift`) ist eine `WKWebView` mit dem mitgelieferten Leaflet 1.9.4
+(`Resources/leaflet`, BSD-2-Clause; `stats-map.js` zeichnet, gleichlautend in merlin-android). Aus dem
+Netz kommen nur die Kacheln von tile.openstreetmap.org, mit eigener Kennung und ohne Referer.
+
 ## Architektur-Überblick
 
 Die App folgt einem klaren MVVM-Muster mit Offline-First-Erweiterungen:

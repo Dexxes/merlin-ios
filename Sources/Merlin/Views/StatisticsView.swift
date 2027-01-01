@@ -271,6 +271,12 @@ struct StatisticsView: View {
                 if places.list.isEmpty {
                     Text(L("stats.noPlacesRecordedInThisPeriod"))
                 }
+                if !places.list.isEmpty || !places.named.isEmpty {
+                    StatsMap(data: mapData(places))
+                        .frame(height: 320)
+                        .listRowInsets(EdgeInsets())
+                        .accessibilityLabel(L("stats.mapOfYourPlaces"))
+                }
                 ForEach(Array(places.list.enumerated()), id: \.offset) { _, spot in
                     let position = String(format: "%.5f, %.5f", spot.lat, spot.lon)
                     VStack(alignment: .leading, spacing: 4) {
@@ -317,6 +323,18 @@ struct StatisticsView: View {
                 }
             }
         }
+    }
+
+    private func mapData(_ places: StatsReport.Places) -> StatsMapData {
+        StatsMapData(
+            spots: places.list.map { spot in
+                let counts = String(format: L("stats.savedNReadNArchivedN"), "\(spot.save)", "\(spot.read)", "\(spot.archive)")
+                return StatsMapData.Spot(
+                    lat: spot.lat, lon: spot.lon, total: spot.save + spot.read + spot.archive,
+                    title: spot.name ?? String(format: "%.5f, %.5f", spot.lat, spot.lon),
+                    detail: ([counts] + spot.sites.prefix(3).map(\.name)).joined(separator: " · "))
+            },
+            named: places.named.map { .init(lat: $0.lat, lon: $0.lon, radius: $0.radius, name: $0.name) })
     }
 
     private func privacy(_ data: StatsReport) -> some View {

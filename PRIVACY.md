@@ -44,6 +44,7 @@ Die Verbindung ist mit HTTPS verschlüsselt. Wie lange dein Server Daten speiche
 
 Einige Funktionen laden Inhalte direkt von anderen Anbietern. Diese sehen dabei deine IP-Adresse und die übliche technische Anfrage.
 
+- **Karte in der Lesestatistik:** Sind Orte erfasst, lädt die App die Kartenbilder von der OpenStreetMap Foundation (tile.openstreetmap.org). Diese sieht dabei deine IP-Adresse und welchen Kartenausschnitt du ansiehst, also die Gegend deiner Orte. Es gilt ihre [Datenschutzerklärung](https://osmfoundation.org/wiki/Privacy_Policy).
 - **Bilder in Artikeln:** Sie werden von den Websites geladen, aus denen die Artikel stammen.
 - **YouTube-Videos:** Sie werden erst geladen, wenn du ein Video antippst. Bei einem Nextcloud-Server geschieht das über eine Seite deines Servers, sonst direkt über `youtube-nocookie.com`. Dabei gilt die Datenschutzerklärung von Google.
 - **Videos aus Mediatheken:** Videos von ARD, ZDF, 3sat und Arte werden direkt von deren Servern gestreamt.
@@ -119,6 +120,7 @@ The connection is encrypted with HTTPS. How long your server keeps data and how 
 
 Some features load content directly from other providers. They see your IP address and the usual technical request.
 
+- **Map in the reading statistics:** if places are recorded, the app loads the map images from the OpenStreetMap Foundation (tile.openstreetmap.org). It sees your IP address and which part of the map you look at, which is the area of your places. Its [privacy policy](https://osmfoundation.org/wiki/Privacy_Policy) applies.
 - **Images in articles:** they are loaded from the websites the articles come from.
 - **YouTube videos:** they load only when you tap a video. With a Nextcloud server this goes through a page on your server, otherwise directly through `youtube-nocookie.com`. Google's privacy policy applies.
 - **Videos from broadcaster media libraries:** videos from ARD, ZDF, 3sat and Arte are streamed directly from their servers.

@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   changes not yet synced are kept.
 
 ### Added
+- Reading statistics: places are shown on an OpenStreetMap map (Leaflet, BSD-2-Clause, bundled).
 - Reading statistics (Settings → Statistics): websites, times of day, waiting times, places.
 - Measured reading time, and optional places at the best GPS accuracy when saving, archiving and
   reading (off by default, per device).
