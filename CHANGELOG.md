@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Unread articles and their images are fetched in the background when iOS allows it (at most
+  every three hours), so they are available offline without opening the app (images only on
+  Wi-Fi if that option is on; off when articles are not saved offline).
+- The app starts with the saved article list right away and updates it from the server
+  afterwards, instead of keeping the splash screen up until the server answered.
 - Titles and teasers are hyphenated: in the article list, the reader header and the reminders.
 
 ### Fixed

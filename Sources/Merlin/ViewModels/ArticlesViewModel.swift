@@ -235,6 +235,11 @@ final class ArticlesViewModel {
     /// (i.e. the device is offline).
     private(set) var isOffline = false
 
+    /// `true`, solange `articles` der gespeicherte Stand ist und der Server
+    /// noch nicht geantwortet hat (Kaltstart). Der Reader überschreibt dann
+    /// keine Leseposition, die sich nicht bewegt hat.
+    private(set) var isShowingCachedList = false
+
     var articles: [Article] = []
     /// Zählt Aktualisierungen, die neue Artikel in die offene Ansicht bringen;
     /// die Kartenansicht schiebt sie dann animiert ein.
@@ -404,6 +409,7 @@ final class ArticlesViewModel {
         hasMoreArticles = false
         loadMoreFailed = false
         isOffline = false
+        isShowingCachedList = false
         rawOffset = 0
         loadedViewKey = nil
     }
@@ -422,6 +428,23 @@ final class ArticlesViewModel {
             ? (filter.kind == .continue && selectedTagId == nil ? rawOffset : articles.count)
             : 0
         let limit = max(Self.pageSize, alreadyLoaded)
+        let generation = loadGeneration
+
+        // Noch nichts zu sehen (Kaltstart): erst den gespeicherten Stand zeigen,
+        // der Server aktualisiert danach. Damit wartet auch der Splash nicht
+        // mehr auf das Netz.
+        var shownFromCache: [Article] = []
+        if articles.isEmpty {
+            let cached = await ArticleCacheService.shared.loadFiltered(
+                filter: filter, tagIds: selectedTagScope, showArchivedForTag: showArchivedInTagView)
+            guard generation == loadGeneration else { return }
+            if !cached.isEmpty {
+                shownFromCache = Array(sortedForFilter(filter, cached).prefix(limit))
+                articles = shownFromCache
+                isShowingCachedList = true
+            }
+        }
+
         let task = Task { [self] in
             let page = try await fetchForFilter(filter, limit: limit, offset: 0)
             let newCounts = try await MerlinAPI.shared.getCounts()
@@ -430,25 +453,48 @@ final class ArticlesViewModel {
         fetchTask = task
         do {
             let result  = try await task.value
-            let fetched = result.page.articles
+            // Ein neueres `load()` ist unterwegs und setzt Liste und Status selbst.
+            guard generation == loadGeneration else { return }
             counts      = result.counts
-            if loadedViewKey == viewKey, !articles.isEmpty {
+            // Was während des Abrufs an der Cache-Liste geändert wurde, gilt
+            // weiter: die Antwort kann noch den Stand davor enthalten.
+            let cachedById = Dictionary(shownFromCache.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let current = Dictionary(articles.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let fetched = result.page.articles.compactMap { article -> Article? in
+                guard let cached = cachedById[article.id] else { return article }
+                guard let shown = current[article.id] else { return nil }
+                // `==` vergleicht Archiv- und Favoritenstatus nicht.
+                let changed = shown != cached || shown.isArchived != cached.isArchived
+                    || shown.favoritedAt != cached.favoritedAt
+                return changed ? shown : article
+            }
+            if loadedViewKey == viewKey || !shownFromCache.isEmpty, !articles.isEmpty {
                 let known = Set(articles.map(\.id))
                 if fetched.contains(where: { !known.contains($0.id) }) { newArticlesRevision += 1 }
             }
             articles    = fetched
+            isShowingCachedList = false
             isOffline   = false
             rawOffset       = result.page.rawCount
             hasMoreArticles = result.page.rawCount >= limit
             loadedViewKey   = viewKey
             // Persist to cache so offline reads work later.
             await ArticleCacheService.shared.upsert(fetched)
+            // Vollständige Ungelesen-Liste: anderswo Archiviertes/Gelöschtes aus
+            // dem Cache nehmen, damit es beim nächsten Start nicht kurz auftaucht.
+            if selectedTagId == nil, filter.kind == .unread, result.page.rawCount < limit,
+               OfflineMutationQueue.shared.isEmpty {
+                await ArticleCacheService.shared.removeMissing(
+                    filter: filter, serverIds: Set(result.page.articles.map(\.id)))
+            }
             prefetchImages(for: fetched)
             startProcessingListenerIfNeeded()
             // Replay any mutations that were queued while offline.
             await OfflineMutationQueue.shared.drain()
             Task { await OfflineAudioStore.shared.reconcile() }
         } catch {
+            guard generation == loadGeneration else { return }
+            isShowingCachedList = false
             // Offline gibt es nichts nachzuladen – der Cache liefert alles auf einmal.
             hasMoreArticles = false
             loadedViewKey   = nil

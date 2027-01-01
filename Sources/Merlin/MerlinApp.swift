@@ -198,6 +198,7 @@ struct MerlinApp: App {
                 // statt erst beim Öffnen von SettingsView – sonst zeigt z.B. der
                 // Reader/Fortschrittsbalken bis zum ersten Settings-Besuch noch die
                 // alte/lokale Akzentfarbe statt der zuletzt vom Server gesetzten.
+                let startFilter = sharedViewModel.selectedFilter
                 if CredentialsStore.shared.isConfigured,
                    let serverSettings = try? await MerlinAPI.shared.getSettings() {
                     PreferencesStore.shared.loadFromServer(serverSettings)
@@ -213,7 +214,11 @@ struct MerlinApp: App {
                     // sonst keine reaktive Verbindung zwischen PreferencesStore und dem ViewModel.
                     // `ArticleListView` reagiert per `.onChange(of: viewModel.selectedFilter)` und
                     // lädt dann automatisch mit dem korrekten Filter neu.
-                    sharedViewModel.selectedFilter = PreferencesStore.shared.defaultFilter
+                    // Die Liste ist aus dem Cache schon bedienbar: nur umstellen,
+                    // wenn inzwischen niemand selbst eine andere Ansicht gewählt hat.
+                    if sharedViewModel.selectedFilter == startFilter {
+                        sharedViewModel.selectedFilter = PreferencesStore.shared.defaultFilter
+                    }
                 }
             }
             .task {
@@ -234,6 +239,8 @@ struct MerlinApp: App {
         .backgroundTask(.appRefresh(Self.reminderRefreshID)) {
             await Self.scheduleReminderRefresh()
             await ReminderService.shared.sync()
+            // Im selben Hintergrundfenster: ungelesene Artikel bereitlegen.
+            await ArticleBackgroundSync.runIfDue()
         }
     }
 
