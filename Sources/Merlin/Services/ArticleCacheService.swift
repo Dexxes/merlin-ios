@@ -104,6 +104,19 @@ actor ArticleCacheService {
         saveToDisk()
     }
 
+    /// Drops entries that `filter` would list but the server no longer returns
+    /// (archived or deleted elsewhere). Only call with the COMPLETE server list
+    /// for that filter, otherwise older articles would be lost.
+    func removeMissing(filter: ArticleFilter, serverIds: Set<Int>) {
+        loadFromDiskIfNeeded()
+        let stale = cache.values
+            .map(\.article)
+            .filter { filter.matches($0) && !serverIds.contains($0.id) }
+        guard !stale.isEmpty else { return }
+        for article in stale { cache.removeValue(forKey: article.id) }
+        saveToDisk()
+    }
+
     /// Explicitly evicts articles past the configured retention window.
     /// Called once at app launch so stale data never accumulates silently.
     func evict() {

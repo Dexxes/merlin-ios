@@ -4833,6 +4833,12 @@ struct ArticleReaderView: View {
             NotificationCenter.default.post(name: .articleProgressDidUpdate, object: article.id)
             return
         }
+        // Aus dem Cache geöffnet und nicht bewegt: der alte Stand darf eine
+        // neuere Position auf dem Server nicht überschreiben.
+        if viewModel.isShowingCachedList, abs(scrollProgress - initialFraction) < 0.01 {
+            NotificationCenter.default.post(name: .articleProgressDidUpdate, object: article.id)
+            return
+        }
         let now = Int(Date().timeIntervalSince1970 * 1000)
         let progress = Double(min(max(scrollProgress, 0), 1))
         PreferencesStore.shared.saveScrollProgress(scrollProgress, for: article.id)
