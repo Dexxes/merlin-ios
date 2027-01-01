@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(MerlinShared)
+import MerlinShared
+#endif
 
 /// Implements Nextcloud Login Flow v2.
 ///
@@ -11,6 +14,7 @@ final class LoginFlowService: ObservableObject {
 
     enum LoginFlowError: LocalizedError {
         case invalidServerUrl
+        case noMerlinServer
         case serverError(String)
         case timeout
         case cancelled
@@ -18,6 +22,7 @@ final class LoginFlowService: ObservableObject {
         var errorDescription: String? {
             switch self {
             case .invalidServerUrl: return "Invalid server URL"
+            case .noMerlinServer: return L("settings.ios.noMerlinServer")
             case .serverError(let msg): return msg
             case .timeout: return "Login timed out. Please try again."
             case .cancelled: return "Login was cancelled."
@@ -39,14 +44,22 @@ final class LoginFlowService: ObservableObject {
         isLoading = true
         defer { isLoading = false }
 
-        let base = serverUrl
+        var base = serverUrl
             .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: "/$", with: "", options: .regularExpression)
+            .replacingOccurrences(of: "/+$", with: "", options: .regularExpression)
+        if !base.contains("://") { base = "https://" + base }
+
+        // Servertyp selbst erkennen; er bestimmt Start-URL und API-Präfix.
+        guard let kind = try await ServerDetection.detect(baseURL: base, fetch: Self.fetchOrNil) else {
+            throw LoginFlowError.noMerlinServer
+        }
+        try Task.checkCancellation()
+        CredentialsStore.shared.backendKind = kind == .standalone ? .standalone : .nextcloud
 
         // merlin-server bildet Nextclouds Login-Flow-v2-JSON identisch nach
         // (siehe merlin-server/src/Controller/LoginFlowController.php) - nur
         // die Start-URL unterscheidet sich, Polling/Parsing bleibt unverändert.
-        let path = CredentialsStore.shared.backendKind == .standalone ? "/login/v2" : "/index.php/login/v2"
+        let path = kind == .standalone ? "/login/v2" : "/index.php/login/v2"
         guard let url = URL(string: "\(base)\(path)") else {
             throw LoginFlowError.invalidServerUrl
         }
@@ -74,6 +87,8 @@ final class LoginFlowService: ObservableObject {
         }
 
         let decoded = try JSONDecoder().decode(InitResponse.self, from: data)
+        // Wurde während des Requests abgebrochen, die Login-Seite nicht mehr öffnen.
+        try Task.checkCancellation()
 
         guard let loginUrl = URL(string: decoded.login),
               let endpointUrl = URL(string: decoded.poll.endpoint) else {
@@ -84,6 +99,15 @@ final class LoginFlowService: ObservableObject {
         self.pollEndpoint = endpointUrl
         self.loginURL = loginUrl
         return loginUrl
+    }
+
+    private nonisolated static func fetchOrNil(_ address: String) async throws -> Data? {
+        guard let url = URL(string: address) else { throw LoginFlowError.invalidServerUrl }
+        var request = URLRequest(url: url)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return nil }
+        return data
     }
 
     // MARK: – Step 2: Poll for credentials

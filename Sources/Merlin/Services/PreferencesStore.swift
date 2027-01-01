@@ -19,10 +19,10 @@ enum ReaderTheme: String, CaseIterable {
 
     var label: String {
         switch self {
-        case .auto:  return "Auto"
-        case .light: return "Light"
-        case .dark:  return "Dark"
-        case .sepia: return "Sepia"
+        case .auto:  return L("settings.ios.theme.auto")
+        case .light: return L("settings.ios.theme.light")
+        case .dark:  return L("settings.ios.theme.dark")
+        case .sepia: return L("settings.ios.theme.sepia")
         }
     }
 
