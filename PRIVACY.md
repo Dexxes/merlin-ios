@@ -2,7 +2,7 @@
 
 *English version below.*
 
-Stand: 14. November 2026
+Stand: 1. Januar 2027
 
 ## Kurz gesagt
 
@@ -35,6 +35,8 @@ Die App überträgt alle Inhalte ausschließlich an den Server, den du selbst ei
 - Einstellungen der App
 - Zugangsdaten für Abos von Nachrichtenseiten, wenn du sie hinterlegst. Der Server nutzt sie nur, um sich bei der jeweiligen Seite anzumelden.
 - Artikeltext für die Vorlese-Funktion. Die Sprachausgabe erzeugt dein Server.
+- Angaben für die Lesestatistik: Gerätetyp, Zeitpunkt und Dauer deiner Lesesitzungen und der Lesefortschritt. Die Statistik lässt sich abschalten.
+- deinen Standort beim Speichern, Archivieren und Lesen, so genau wie möglich, **nur wenn du „Orte auf diesem Gerät erfassen“ einschaltest** (ab Werk aus). Gespeicherte Orte kannst du in der Statistik löschen.
 
 Die Verbindung ist mit HTTPS verschlüsselt. Wie lange dein Server Daten speichert und wie du sie löschst, legt der Betreiber des Servers fest. In der Merlin-App für Nextcloud kannst du Artikel jederzeit löschen und eine Löschfrist für archivierte Artikel einstellen.
 
@@ -52,13 +54,14 @@ Einige Funktionen laden Inhalte direkt von anderen Anbietern. Diese sehen dabei 
 ## Was die App nicht tut
 
 - kein Tracking und keine Werbung, und keine Weitergabe oder kein Verkauf von Daten
-- keine Analyse des Nutzungsverhaltens und keine Absturzberichte an den Entwickler
+- keine Analyse des Nutzungsverhaltens durch den Entwickler und keine Absturzberichte an ihn (die Lesestatistik liegt nur auf deinem Server)
 - kein Konto beim Entwickler: Konten gibt es nur auf deinem eigenen Server
 
 ## Berechtigungen
 
 - **Mitteilungen:** Die App fragt erst danach, wenn du eine Erinnerung anlegst.
 - **Fotos (nur hinzufügen):** Die App fragt erst danach, wenn du ein Bild oder Video ausdrücklich in deiner Fotomediathek sicherst.
+- **Standort (beim Verwenden):** nur für die Orte in der Lesestatistik, erst wenn du sie einschaltest.
 
 Du kannst beide Berechtigungen jederzeit in den iOS-Einstellungen widerrufen.
 
@@ -74,7 +77,7 @@ Wenn sich die App ändert, wird diese Erklärung angepasst. Die jeweils aktuelle
 
 # Privacy Policy – Merlin for iOS
 
-Last updated: November 14, 2026
+Last updated: January 1, 2027
 
 ## In short
 
@@ -107,6 +110,8 @@ The app sends all content only to the server you enter yourself. This includes:
 - app settings
 - login credentials for news site subscriptions, if you add them. The server uses them only to log in to that site.
 - article text for read-aloud. Your server generates the speech.
+- data for the reading statistics: kind of device, time and length of your reading sessions and the reading progress. Statistics can be switched off.
+- your location when you save, archive and read, as precisely as possible, **only if you switch on “Record places on this device”** (off by default). You can delete recorded places in the statistics.
 
 The connection is encrypted with HTTPS. How long your server keeps data and how you delete it is up to whoever runs the server. In the Merlin app for Nextcloud you can delete articles at any time and set a retention period for archived articles.
 
@@ -124,13 +129,14 @@ Some features load content directly from other providers. They see your IP addre
 ## What the app does not do
 
 - no tracking and no advertising, and no sharing or selling of data
-- no usage analytics and no crash reports sent to the developer
+- no usage analytics for the developer and no crash reports sent to them (the reading statistics stay on your server)
 - no account with the developer: accounts exist only on your own server
 
 ## Permissions
 
 - **Notifications:** the app asks only when you create a reminder.
 - **Photos (add only):** the app asks only when you explicitly save an image or video to your photo library.
+- **Location (while using):** only for the places in the reading statistics, and only once you switch them on.
 
 You can revoke both permissions at any time in iOS Settings.
 

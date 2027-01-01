@@ -11,6 +11,8 @@
 	</array>
 	<key>CFBundleDisplayName</key>
 	<string>Save to Merlin</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Merlin records where you save articles only if you switch this on in the statistics.</string>
 	<key>CFBundleExecutable</key>
 	<string>MerlinShare</string>
 	<key>CFBundleIdentifier</key>

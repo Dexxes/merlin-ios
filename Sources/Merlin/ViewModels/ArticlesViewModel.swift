@@ -719,6 +719,7 @@ final class ArticlesViewModel {
     @discardableResult
     func addArticle(url: String, tagIds: [Int] = [], checkSupport: Bool = true) async throws -> Article {
         let article = try await MerlinAPI.shared.createArticle(url: url, tagIds: tagIds, checkSupport: checkSupport)
+        StatsService.shared.reportLocation(articleId: article.id, eventType: "save")
         articles.insert(article, at: 0)
         newArticlesRevision += 1
         // Kategorie steht erst nach der (async) Extraktion fest - optimistisch als
@@ -866,6 +867,9 @@ final class ArticlesViewModel {
 
         do {
             let updated = try await MerlinAPI.shared.toggleArchive(article.id)
+            if updated.isArchived {
+                StatsService.shared.reportLocation(articleId: updated.id, eventType: "archive")
+            }
             // Reconcile with the server's authoritative response.
             applyListMembership(updated)
             // archivedAt is now set on the server – upsert so the cache records
@@ -884,7 +888,8 @@ final class ArticlesViewModel {
                 // of the stale server state from before the toggle.
                 await ArticleCacheService.shared.upsert(optimistic)
                 OfflineMutationQueue.shared.enqueue(
-                    PendingMutation(articleId: article.id, kind: .toggleArchive))
+                    PendingMutation(articleId: article.id, kind: .toggleArchive,
+                                    context: StatsService.shared.context()))
             } else {
                 // Real server error: roll back, restoring the row if the
                 // optimistic update had hidden it from the current filter.

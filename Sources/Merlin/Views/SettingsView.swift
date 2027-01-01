@@ -355,6 +355,15 @@ struct SettingsView: View {
                     Text(L("settings.storage.footer"))
                 }
 
+                // MARK: - Statistics
+                Section {
+                    NavigationLink {
+                        StatisticsView()
+                    } label: {
+                        Label(L("stats.statistics"), systemImage: "chart.bar")
+                    }
+                }
+
                 // MARK: - About
                 Section {
                     HStack {

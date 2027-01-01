@@ -326,6 +326,7 @@ actor MerlinAPI {
         var body: [String: Any] = ["url": url]
         if checkSupport { body["rejectUnsupported"] = true }
         if !tagIds.isEmpty { body["tagIds"] = tagIds }
+        body["context"] = StatsContext().jsonObject
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         return try await perform(req)
     }
@@ -361,9 +362,10 @@ actor MerlinAPI {
         return try await getArticle(id)
     }
 
-    func toggleArchive(_ id: Int) async throws -> Article {
+    /// `context`: Zeitpunkt und Ort des Tippens, falls die Aktion nachgeholt wird.
+    func toggleArchive(_ id: Int, context: StatsContext? = nil) async throws -> Article {
         var req = try makeRequest("/articles/\(id)/archive", method: "PUT")
-        req.httpBody = Data()
+        req.httpBody = try JSONSerialization.data(withJSONObject: ["context": (context ?? StatsContext()).jsonObject])
         _ = try await performRaw(req)
         return try await getArticle(id)
     }
@@ -400,6 +402,44 @@ actor MerlinAPI {
         }
         let req = try makeRequest("/articles/search?query=\(encoded)")
         return try await perform(req)
+    }
+
+    // MARK: – Lesestatistik
+
+    func getStats(from: Int?) async throws -> StatsReport {
+        var query = "?tzOffset=\(StatsContext().tzOffset)"
+        if let from { query += "&from=\(from)" }
+        return try await perform(makeRequest("/stats\(query)"))
+    }
+
+    func postStatsEvents(_ events: [StatsEvent]) async throws {
+        var req = try makeRequest("/stats/events", method: "POST")
+        req.httpBody = try JSONEncoder().encode(["events": events])
+        _ = try await performRaw(req)
+    }
+
+    /// `what`: "all" oder "locations".
+    func deleteStats(_ what: String) async throws {
+        _ = try await performRaw(makeRequest("/stats?what=\(what)", method: "DELETE"))
+    }
+
+    func saveStatsPlace(id: Int?, name: String, lat: Double, lon: Double, radius: Int) async throws {
+        var req = try makeRequest(id.map { "/stats/places/\($0)" } ?? "/stats/places",
+                                  method: id == nil ? "POST" : "PUT")
+        req.httpBody = try JSONSerialization.data(withJSONObject: [
+            "name": name, "lat": lat, "lon": lon, "radius": radius,
+        ] as [String: Any])
+        _ = try await performRaw(req)
+    }
+
+    func deleteStatsPlace(_ id: Int) async throws {
+        _ = try await performRaw(makeRequest("/stats/places/\(id)", method: "DELETE"))
+    }
+
+    func setStatsEnabled(_ enabled: Bool) async throws {
+        var req = try makeRequest("/settings", method: "PUT")
+        req.httpBody = try JSONSerialization.data(withJSONObject: ["statsEnabled": enabled])
+        _ = try await performRaw(req)
     }
 
     // MARK: – Tags

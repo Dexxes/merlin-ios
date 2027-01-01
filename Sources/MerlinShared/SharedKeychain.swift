@@ -28,6 +28,8 @@ public struct SharedKeychain: Sendable {
         case username
         case appPassword
         case backendKind
+        /// "1", wenn dieses Gerät Orte für die Lesestatistik erfasst (App und Teilen-Menü).
+        case statsPlaces
     }
 
     public let groups: [String]

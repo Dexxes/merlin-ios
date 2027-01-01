@@ -26,6 +26,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Merlin records where you save, archive and read articles only if you switch this on in the statistics.</string>
 	<key>CFBundleExecutable</key>
 	<string>Merlin</string>
 	<key>CFBundleIdentifier</key>

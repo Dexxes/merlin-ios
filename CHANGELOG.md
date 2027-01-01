@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   changes not yet synced are kept.
 
 ### Added
+- Reading statistics (Settings → Statistics): websites, times of day, waiting times, places.
+- Measured reading time, and optional places at the best GPS accuracy when saving, archiving and
+  reading (off by default, per device).
 - App icon variants for the dark and tinted (monochrome) home screen, with a
   transparent background.
 - New menu entry “Merlin apps and extensions” in the article list with links to the other Merlin platforms.

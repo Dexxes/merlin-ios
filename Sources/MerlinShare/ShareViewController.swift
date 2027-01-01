@@ -1,3 +1,4 @@
+import CoreLocation
 import UIKit
 import UniformTypeIdentifiers
 import UserNotifications
@@ -571,6 +572,8 @@ class ShareViewController: UIViewController {
         super.viewDidLoad()
         setupUI()
         if isConfigured {
+            // Ab dem Öffnen messen, damit GPS beim Speichern fertig ist (nur wenn Orte an sind).
+            locationTask = Task { await StatsLocator().current() }
             showExtractingMode()
             extractContent()
         } else {
@@ -1390,7 +1393,8 @@ class ShareViewController: UIViewController {
         guard let apiURL = components.url else {
             showError(L("share.result.errorInvalidUrl")); return
         }
-        let payload: [String: Any] = ["url": urlString, "rejectUnsupported": true]
+        let payload: [String: Any] = ["url": urlString, "rejectUnsupported": true,
+                                      "context": StatsContext().jsonObject]
         guard let body = try? JSONSerialization.data(withJSONObject: payload) else {
             showError(L("share.result.errorEncode")); return
         }
@@ -1409,6 +1413,7 @@ class ShareViewController: UIViewController {
             }
             switch http.statusCode {
             case 200...299:
+                await reportSaveLocation(savedArticle: data)
                 if let remindAt,
                    let problem = await createReminder(savedArticle: data, fallbackTitle: urlString, date: remindAt) {
                     showError(problem)
@@ -1574,6 +1579,26 @@ class ShareViewController: UIViewController {
     /// Errors stay until the user taps (or `errorAutoCloseDelay` passes), so
     /// longer messages with a server detail can be read.
     private var isShowingError = false
+    private var locationTask: Task<CLLocation?, Never>?
+
+    /// Reicht den Standort zum gespeicherten Artikel nach. Höchstens vier Sekunden: danach schließt
+    /// sich das Menü, und iOS beendet die Erweiterung.
+    private func reportSaveLocation(savedArticle data: Data) async {
+        struct Saved: Decodable { let id: Int }
+        guard StatsLocator.isEnabled, let locationTask,
+              let saved = try? JSONDecoder().decode(Saved.self, from: data),
+              let url = URL(string: "\(storedURL)\(apiPrefix)/stats/events") else { return }
+        let limit = Task { try? await Task.sleep(for: .seconds(4)); locationTask.cancel() }
+        let location = await locationTask.value
+        limit.cancel()
+        guard let location else { return }
+        var request = authorizedRequest(url, method: "POST")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["events": [[
+            "type": "locate", "eventType": "save", "articleId": saved.id,
+            "context": StatsContext().with(location).jsonObject,
+        ] as [String: Any]]])
+        _ = try? await URLSession.shared.data(for: request)
+    }
     private static let errorAutoCloseDelay: TimeInterval = 10
 
     private func showError(_ message: String) {
