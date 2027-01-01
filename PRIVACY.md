@@ -19,7 +19,7 @@ Für die Daten auf deinem Server ist verantwortlich, wer den Server betreibt, al
 
 ### Auf deinem Gerät
 
-- **Zugangsdaten:** Server-Adresse, Benutzername und App-Passwort liegen im iOS-Schlüsselbund. Die Share Extension „Save to Merlin“ nutzt sie über eine gemeinsame Schlüsselbund-Gruppe.
+- **Zugangsdaten:** Server-Adresse, Benutzername und App-Passwort liegen im iOS-Schlüsselbund. Die Share Extension „Save to Merlin“ nutzt sie über eine gemeinsame Schlüsselbund-Gruppe. Teilst du einen Link, bevor du angemeldet bist, wird er bis zur Anmeldung in der App-Group auf dem Gerät gemerkt.
 - **Zwischenspeicher:** Artikel, Bilder, PDFs, Markierungen und Lesepositionen werden gespeichert, damit die App auch offline funktioniert. Dazu kommen Änderungen, die noch nicht an den Server übertragen wurden.
 - **Einstellungen und Erinnerungen:** Erinnerungen werden als lokale Mitteilungen auf dem Gerät geplant. Es gibt keine Push-Mitteilungen über einen Server.
 - **Texterkennung:** Die Erkennung von Text in Bildern (Live Text, Vision) läuft vollständig auf dem Gerät.
@@ -95,7 +95,7 @@ Whoever runs your server is responsible for the data stored on it: you, or your 
 
 ### On your device
 
-- **Login credentials:** server address, username and app password are stored in the iOS Keychain. The "Save to Merlin" share extension uses them through a shared Keychain group.
+- **Login credentials:** server address, username and app password are stored in the iOS Keychain. The "Save to Merlin" share extension uses them through a shared Keychain group. A link you share before signing in is kept on the device (app group) until you sign in.
 - **Cache:** articles, images, PDFs, highlights and reading positions are stored so the app also works offline. This includes changes not yet sent to the server.
 - **Settings and reminders:** reminders are scheduled as local notifications on the device. There are no push notifications from a server.
 - **Text recognition:** recognizing text in images (Live Text, Vision) runs entirely on the device.

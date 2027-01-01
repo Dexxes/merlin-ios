@@ -4,7 +4,7 @@ import MerlinShared
 #endif
 
 /// Bibliotheken mit GENIOS eBib zum Anhaken, mit Suche; die angehakten stehen oben.
-/// Aufgerufen aus `SiteCredentialsView` und aus der App-Tour.
+/// Aufgerufen aus `SiteCredentialsView` und beim Einrichten.
 struct GeniosLibraryPickerView: View {
     private let store = GeniosLibraryStore.shared
     @State private var query = ""

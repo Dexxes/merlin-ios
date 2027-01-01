@@ -415,6 +415,8 @@ final class ArticlesViewModel {
     }
 
     func load() async {
+        // Ohne Anmeldung gibt es nichts zu laden und nichts zu melden.
+        guard CredentialsStore.shared.isConfigured else { return }
         prefetchTask?.cancel()
         loadMoreTask?.cancel()
         loadGeneration += 1

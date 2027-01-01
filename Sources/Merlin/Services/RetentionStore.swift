@@ -83,7 +83,7 @@ final class RetentionStore {
 
     // MARK: – Texte
 
-    /// Beschreibung der geltenden Fristen für Tour-Schritt und Hinweis.
+    /// Beschreibung der geltenden Fristen für Einrichten und Hinweis.
     var summaryText: String {
         guard isSupported else { return L("onboarding.retention.bodyUnknown") }
         let articles = effectiveDays > 0

@@ -3262,6 +3262,17 @@ struct ArticleReaderView: View {
             SiteCredentialsView(preselectedDomain: current.requiresLoginDomain)
         }
         .modifier(quoteModeLayer)
+        .modifier(readerHints)
+    }
+
+    /// Einmalige Hinweiskarte, nur bei Text-Artikeln (aus `body` ausgelagert,
+    /// Type-Checker).
+    private var readerHints: ReaderHintsModifier {
+        let isText = !current.isPDF && ContentGroup(article: current) == .pages
+            && !NativeVideoHost.matches(current.url)
+        let hasContent = !current.isProcessing && !(current.content ?? "").isEmpty
+        return ReaderHintsModifier(eligible: isText && hasContent && !readerBusy,
+                                   showQuote: quoteModeEnabled)
     }
 
     /// Glas, Statusleiste und Lebenszyklus der Zitat-Ansicht (aus `body`

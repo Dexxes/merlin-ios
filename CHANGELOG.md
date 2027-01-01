@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- New first-run setup: welcome, sign-in, accent color, library card and deletion period on one
+  page, and saving your first article. Existing users see nothing of it.
+- A one-time card in the reader explains highlighting, reading aloud, the quote card and public
+  links.
+- The empty reading list offers to add a link and explains sharing.
+- Sharing a link while signed out keeps it and saves it after you sign in.
 - Unread articles and their images are fetched in the background when iOS allows it (at most
   every three hours), so they are available offline without opening the app (images only on
   Wi-Fi if that option is on; off when articles are not saved offline).
@@ -16,10 +22,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Titles and teasers are hyphenated: in the article list, the reader header and the reminders.
 
 ### Fixed
+- Signing in no longer fails on a brief network error; errors are shown in your language below
+  the address instead of behind the login page, and cancelling shows no error.
+- No "not configured" error on the first start without an account.
+- Signing out also discards a library selection not yet sent to the server.
 - Builds with xtool 1.x: the share sheet and "Read in Merlin" keep their code, so
   they no longer risk opening as an empty white sheet.
 
 ### Changed
+- The app tour is down to four cards (saving, controls, reading menu, other Merlin apps).
+- The share sheet no longer asks for server, username and app password; sign in in the app.
 - The app tour now also offers to share the link to the Firefox add-on.
 - "Clear cache" no longer signs you out. Cached content is removed; reminders and
   changes not yet synced are kept.

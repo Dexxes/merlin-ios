@@ -18,6 +18,7 @@ struct ArticleListView: View {
     /// Datei-Eintrag, für den der Umbenennen-Dialog offen ist.
     @State private var renameArticle: Article? = nil
     @State private var showAddSheet:    Bool = false
+    @State private var showShareHelp:   Bool = false
     @State private var showSettings:    Bool = false
     @State private var showTagFilter:   Bool = false
     @State private var activeSwipeId: Int? = nil
@@ -54,9 +55,7 @@ struct ArticleListView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if !CredentialsStore.shared.isConfigured {
-                    unconfiguredView
-                } else if viewModel.filteredArticles.isEmpty && !viewModel.isLoading {
+                if viewModel.filteredArticles.isEmpty && !viewModel.isLoading {
                     emptyView
                 } else {
                     if isCardView { articleGrid } else { articleList }
@@ -69,7 +68,7 @@ struct ArticleListView: View {
                 cardTopChrome
             }
             .overlay(alignment: .bottom) {
-                if !cardSearchFocused, CredentialsStore.shared.isConfigured {
+                if !cardSearchFocused {
                     CardViewBottomBar(viewModel: viewModel) { showTagSheet = true }
                         .padding(.bottom, 8)
                         .offset(y: chromeVisible ? 0 : 140)
@@ -122,7 +121,10 @@ struct ArticleListView: View {
             }
             .sheet(isPresented: $showSettings, onDismiss: {
                 guard CredentialsStore.shared.isConfigured else {
+                    piperTTS.stop()
+                    audio.stop()
                     viewModel.resetAfterLogout()
+                    FirstRunStore.shared.didLogout()
                     return
                 }
                 Task { await viewModel.load() }
@@ -217,6 +219,7 @@ struct ArticleListView: View {
             if playing, piperTTS.isPlaying { piperTTS.pause() }
         }
         .sheet(isPresented: $showReminders) { RemindersView() }
+        .sheet(isPresented: $showShareHelp) { ShareExplanationSheet() }
         .sheet(isPresented: $showMerlinApps) { MerlinAppsView() }
         .sheet(isPresented: $showTagSheet) {
             TagNavigationSheet(viewModel: viewModel)
@@ -256,8 +259,7 @@ struct ArticleListView: View {
     }
 
     /// Der Server meldet eine neue oder kürzere Löschfrist: Hinweis zeigen,
-    /// sofern nicht gerade die Tour läuft (die enthält den Schritt selbst und
-    /// bestätigt den Hinweis beim Abschluss).
+    /// sofern nicht gerade die Tour läuft.
     private func updateRetentionNotice() {
         if RetentionStore.shared.noticeRequired, tourDone, !showTour {
             showRetentionNotice = true
@@ -709,6 +711,8 @@ struct ArticleListView: View {
                         }
                         Button {
                             // Zurücksetzen löst onChange(of: tourDone) aus und zeigt die Tour.
+                            // Auch die Hinweiskarte im Reader kommt wieder.
+                            FirstRunStore.shared.readerHintsSeen = false
                             tourDone = false
                         } label: {
                             Label(L("navigationMenu.appTour"), systemImage: "questionmark.circle")
@@ -927,45 +931,51 @@ struct ArticleListView: View {
         }
     }
 
+    /// Die Hauptansicht „Ungelesen“ ohne einen einzigen Artikel: dort erklärt
+    /// die leere Liste, wie man Artikel speichert.
+    private var isMainListEmpty: Bool {
+        viewModel.selectedTagId == nil && viewModel.selectedFilter == .pagesUnread
+            && viewModel.searchQuery.isEmpty && viewModel.articles.isEmpty
+    }
+
     private var emptyView: some View {
+        GeometryReader { geo in
+            ScrollView {
+                emptyContent
+                    .frame(maxWidth: .infinity, minHeight: max(0, geo.size.height - 120))
+            }
+            // Platz für die schwebenden Knöpfe oben und die Leiste unten.
+            .contentMargins(.top, 52, for: .scrollContent)
+            .contentMargins(.bottom, 68, for: .scrollContent)
+            .refreshable { await viewModel.load() }
+        }
+        .onAppear { showChrome() }
+    }
+
+    private var emptyContent: some View {
         VStack(spacing: 12) {
             Image(systemName: viewModel.selectedFilter.systemImage)
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
             Text(L("articleList.emptyState.title"))
                 .font(.headline)
-            Text(emptyMessage)
+            Text(isMainListEmpty ? L("firstRun.emptyList.body") : emptyMessage)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal)
+            if isMainListEmpty {
+                Button(L("firstRun.emptyList.addLink")) { showAddSheet = true }
+                    .buttonStyle(.borderedProminent)
+                Button(L("firstRun.emptyList.howToShare")) { showShareHelp = true }
+            }
             Button(L("articleList.emptyState.refreshButton")) {
                 Task { await viewModel.load() }
             }
             .buttonStyle(.bordered)
             .padding(.top, 4)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private var unconfiguredView: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "person.crop.circle.badge.exclamationmark")
-                .font(.system(size: 56))
-                .foregroundStyle(.secondary)
-            Text(L("articleList.unconfigured.title"))
-                .font(.headline)
-            Text(L("articleList.unconfigured.message"))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 32)
-            Button(L("articleList.unconfigured.openSettingsButton")) {
-                showSettings = true
-            }
-            .buttonStyle(.borderedProminent)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     // MARK: – Helpers

@@ -170,6 +170,10 @@ enum LocalAccountData {
         ProgressSyncQueue.shared.removeAll()
         ProgressSyncQueue.media.removeAll()
         SettingsSyncQueue.shared.reset()
+        GeniosLibraryStore.shared.reset()
+        if let defaults = PendingShare.sharedDefaults {
+            PendingShare.removeAll(from: defaults)
+        }
         await ReminderService.shared.removeAll()
         await clearContent()
     }
@@ -439,11 +443,6 @@ struct ReadingSettingsPage: View {
 
 struct LibrarySettingsPage: View {
     @State private var defaultFilter = PreferencesStore.shared.defaultFilter
-    /// Löschfrist (serverseitig, siehe RetentionStore); 0 = keine eigene Frist.
-    @State private var retentionDays          = 0
-    @State private var retentionFavoritesDays = 0
-    @State private var retentionError: String? = nil
-    @State private var retentionSaveTask: Task<Void, Never>? = nil
 
     /// Weiterlesen/Weiterschauen sind dynamische, oft leere Listen – als
     /// Standard-Startansicht ausgeschlossen. Dateien gibt es nur mit Nextcloud.
@@ -472,32 +471,46 @@ struct LibrarySettingsPage: View {
             }
 
             if RetentionStore.shared.isSupported {
-                Section {
-                    RetentionSlider(title: L("settings.retention.articlesLabel"),
-                                    maxDays: RetentionStore.shared.maxDays,
-                                    days: $retentionDays)
-                        .onChange(of: retentionDays) { _, _ in scheduleRetentionSave() }
-                    RetentionSlider(title: L("settings.retention.favoritesLabel"),
-                                    maxDays: RetentionStore.shared.favoritesMaxDays,
-                                    days: $retentionFavoritesDays)
-                        .onChange(of: retentionFavoritesDays) { _, _ in scheduleRetentionSave() }
-                    if let err = retentionError {
-                        Label(err, systemImage: "xmark.circle.fill")
-                            .foregroundStyle(.red)
-                            .font(.footnote)
-                    }
-                } header: {
-                    Text(L("settings.retention.sectionHeader"))
-                } footer: {
-                    Text(L("settings.retention.footer"))
-                }
+                RetentionSection()
             }
         }
-        .task {
-            syncRetentionState()
-            await RetentionStore.shared.refresh()
-            syncRetentionState()
+        .task { await RetentionStore.shared.refresh() }
+    }
+}
+
+// MARK: - Löschfrist
+
+/// Die beiden Löschfristen, in den Einstellungen und beim Einrichten.
+struct RetentionSection: View {
+    /// Löschfrist (serverseitig, siehe RetentionStore); 0 = keine eigene Frist.
+    @State private var retentionDays          = 0
+    @State private var retentionFavoritesDays = 0
+    @State private var retentionError: String? = nil
+    @State private var retentionSaveTask: Task<Void, Never>? = nil
+
+    var body: some View {
+        Section {
+            RetentionSlider(title: L("settings.retention.articlesLabel"),
+                            maxDays: RetentionStore.shared.maxDays,
+                            days: $retentionDays)
+                .onChange(of: retentionDays) { _, _ in scheduleRetentionSave() }
+            RetentionSlider(title: L("settings.retention.favoritesLabel"),
+                            maxDays: RetentionStore.shared.favoritesMaxDays,
+                            days: $retentionFavoritesDays)
+                .onChange(of: retentionFavoritesDays) { _, _ in scheduleRetentionSave() }
+            if let err = retentionError {
+                Label(err, systemImage: "xmark.circle.fill")
+                    .foregroundStyle(.red)
+                    .font(.footnote)
+            }
+        } header: {
+            Text(L("settings.retention.sectionHeader"))
+        } footer: {
+            Text(L("settings.retention.footer"))
         }
+        // Auch wenn die Werte erst nach dem Öffnen vom Server kommen.
+        .onChange(of: RetentionStore.shared.userDays, initial: true) { _, new in retentionDays = new }
+        .onChange(of: RetentionStore.shared.favoritesUserDays, initial: true) { _, new in retentionFavoritesDays = new }
     }
 
     private func syncRetentionState() {

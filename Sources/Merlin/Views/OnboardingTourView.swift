@@ -26,10 +26,7 @@ extension View {
 
 private enum TourPhase: Equatable {
     case list        // actual app shows through dim
-    case leftFlyout  // demo left flyout rendered
-    case cardSwipe   // demo list row swiped right to reveal share
     case reader      // demo article reader + reader menu rendered
-    case highlights  // demo reader + highlighted text + color toolbar
 }
 
 private struct TourStep {
@@ -39,32 +36,13 @@ private struct TourStep {
     let phase: TourPhase
     /// Anchor key for spotlight cutout. "plusButton" uses computed geometry.
     let anchorKey: String?
-    /// Zeigt in der Karte die Auswahl der Akzentfarbe.
-    var showsAccentPicker: Bool = false
-    /// Frage nach dem Bibliotheksausweis (entfällt ohne Liste vom Server).
-    var showsGeniosChooser: Bool = false
-    /// Nur in der Listenansicht zeigen (Wischgesten gibt es nur dort).
-    var isListViewOnly: Bool = false
-    /// Karte oben statt unten zeigen, wenn das Hervorgehobene unten liegt.
-    var cardOnTop: Bool = false
-    /// Löschfrist-Schritt (entfällt ohne Löschfrist auf dem Server).
-    var isRetention: Bool = false
     /// Zeigt in der Karte die anderen Merlin-Apps (Web, Thunderbird, …).
     var showsCrossPromo: Bool = false
 }
 
-/// Text des Löschfrist-Schritts hängt von den Fristen des Servers ab
-/// (`RetentionStore.summaryText`), deshalb werden die Schritte pro Anzeige gebaut.
-/// Teilen per Wischen gibt es nur in der Listenansicht, Karten haben keine Wischgesten.
-/// Den Löschfrist-Schritt gibt es nicht mit dem merlin-standalone-server: der
-/// kennt keine Löschfrist, der Schritt verspräche eine Einstellung, die fehlt.
-private func makeTourSteps(retentionBody: String, isCardView: Bool,
-                           showRetention: Bool, showGenios: Bool) -> [TourStep] { [
-    TourStep(systemImage: "hand.wave",
-             title: L("onboarding.step1.title"),
-             body: L("onboarding.step1.body"),
-             phase: .list, anchorKey: nil),
-
+/// Speichern, Bedienung, Lesemenü und die anderen Merlin-Apps. Alles Weitere
+/// erklärt die Ersteinrichtung bzw. die Hinweiskarte im Reader.
+private func makeTourSteps() -> [TourStep] { [
     TourStep(systemImage: "plus.circle",
              title: L("onboarding.step2.title"),
              body: L("onboarding.step2.body"),
@@ -75,77 +53,17 @@ private func makeTourSteps(retentionBody: String, isCardView: Bool,
              body: L("onboarding.cardControls.body"),
              phase: .list, anchorKey: nil),
 
-    TourStep(systemImage: "square.and.arrow.up",
-             title: L("onboarding.step6.title"),
-             body: L("onboarding.step6.body"),
-             phase: .cardSwipe, anchorKey: "cardShareArea", isListViewOnly: true),
-
     TourStep(systemImage: "ellipsis.circle",
              title: L("onboarding.step7.title"),
              body: L("onboarding.step7.body"),
              phase: .reader, anchorKey: "readerMenu"),
-
-    TourStep(systemImage: "textformat.size",
-             title: L("onboarding.step8.title"),
-             body: L("onboarding.step8.body"),
-             phase: .reader, anchorKey: "menuAppearance"),
-
-    TourStep(systemImage: "tag",
-             title: L("onboarding.step9.title"),
-             body: L("onboarding.step9.body"),
-             phase: .reader, anchorKey: "menuTags"),
-
-    TourStep(systemImage: "bell",
-             title: L("onboarding.step10.title"),
-             body: L("onboarding.step10.body"),
-             phase: .reader, anchorKey: "menuReminders"),
-
-    TourStep(systemImage: "exclamationmark.bubble",
-             title: L("onboarding.step11.title"),
-             body: L("onboarding.step11.bodyShare"),
-             phase: .reader, anchorKey: "dockShare"),
-
-    TourStep(systemImage: "scroll",
-             title: L("onboarding.bottomBar.title"),
-             body: L("onboarding.bottomBar.body"),
-             phase: .reader, anchorKey: "readerBottomBar", cardOnTop: true),
-
-    TourStep(systemImage: "highlighter",
-             title: L("onboarding.step12.title"),
-             body: L("onboarding.step12.body"),
-             phase: .highlights, anchorKey: "highlightToolbar"),
-
-    TourStep(systemImage: "clock.arrow.circlepath",
-             title: L("onboarding.retention.title"),
-             body: retentionBody,
-             phase: .list, anchorKey: nil, isRetention: true),
-
-    TourStep(systemImage: "arrow.uturn.backward",
-             title: L("onboarding.step13.title"),
-             body: L("onboarding.step13.body"),
-             phase: .list, anchorKey: nil),
 
     TourStep(systemImage: "laptopcomputer.and.iphone",
              title: L("onboarding.crossPromo.title"),
              body: L("onboarding.crossPromo.body"),
              phase: .list, anchorKey: nil,
              showsCrossPromo: true),
-
-    TourStep(systemImage: "paintpalette",
-             title: L("onboarding.accentColor.title"),
-             body: L("onboarding.accentColor.body"),
-             phase: .list, anchorKey: nil,
-             showsAccentPicker: true),
-
-    TourStep(systemImage: "building.columns",
-             title: L("onboarding.genios.title"),
-             body: L("genios.hint"),
-             phase: .list, anchorKey: nil,
-             showsGeniosChooser: true),
-].filter {
-    !(isCardView && $0.isListViewOnly) && (showRetention || !$0.isRetention)
-        && (showGenios || !$0.showsGeniosChooser)
-} }
+] }
 
 /// Store-Seiten der anderen Merlin-Apps für den Tour-Schritt „Merlin entfaltet sich
 /// im Zusammenspiel“ und die Einstellungen (`MerlinAppsView`). Nur, was es öffentlich gibt: Chrome ist unveröffentlicht.
@@ -165,10 +83,6 @@ enum MerlinPlatformLinks {
         return URL(string: base + path)
     }
 }
-
-/// Vorschläge für die Akzentfarbe im Tour-Schritt; der Standard
-/// (`#FF3B30`) steht vorn. Jede andere Farbe gibt es über den ColorPicker.
-private let accentColorPresets = ["#FF3B30", "#FF9500", "#34C759", "#007AFF", "#AF52DE", "#FF2D55"]
 
 // MARK: - Spotlight cutout shape
 
@@ -199,99 +113,11 @@ private struct SpotlightMask: Shape {
     }
 }
 
-// MARK: - Demo: Left Flyout
-
-private struct DemoLeftFlyout: View {
-    var animated: Bool = true
-    @State private var slideOffset: CGFloat
-
-    init(animated: Bool = true) {
-        self.animated = animated
-        self._slideOffset = State(initialValue: 0)
-    }
-
-    var body: some View {
-        HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                Color.clear.frame(height: 54)
-                Picker(L("navigationMenu.mediaTypePicker"), selection: .constant(0)) {
-                    Text(L("navigationMenu.tab.text")).tag(0)
-                    Text(L("navigationMenu.tab.video")).tag(1)
-                    Text(L("navigationMenu.tab.audio")).tag(2)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .allowsHitTesting(false)
-                .padding(.horizontal, 16)
-                .padding(.top, 4)
-                .padding(.bottom, 6)
-                flyoutRow(icon: "book.pages",        label: L("articleList.filter.continueReading"))
-                flyoutRow(icon: "tray.full",         label: L("onboarding.demo.leftFlyout.unread"),  tint: .accentColor)
-                flyoutRow(icon: "star",              label: L("onboarding.demo.leftFlyout.favorites"))
-                flyoutRow(icon: "archivebox",        label: L("onboarding.demo.leftFlyout.archive"))
-                menuDivider
-                flyoutRow(icon: "tag",               label: L("onboarding.demo.leftFlyout.tags"))
-                menuDivider
-                flyoutRow(icon: "rectangle.grid.1x2",label: L("onboarding.demo.leftFlyout.cardView"))
-                    .tourAnchor("menuViewToggle")
-                menuDivider
-                flyoutRow(icon: "bell",              label: L("onboarding.demo.leftFlyout.reminders"))
-                flyoutRow(icon: "gearshape",         label: L("onboarding.demo.leftFlyout.settings"))
-                flyoutRow(icon: "questionmark.circle", label: L("navigationMenu.appTour"))
-                Spacer()
-            }
-            .frame(width: 300)
-            .background(Color(.systemBackground))
-            .overlay(alignment: .trailing) { Color(.separator).frame(width: 0.5) }
-            .tourAnchor("leftFlyout")
-            .offset(x: slideOffset)
-
-            Spacer()
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.systemGroupedBackground).ignoresSafeArea())
-        .ignoresSafeArea()
-        .task {
-            // Start visible (slideOffset = 0) so the anchor rect is correct immediately
-            // and the dim layer never flashes full-black. Then loop: pause → slide out → slide back in.
-            guard animated else { return }
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2.5))
-                withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) {
-                    slideOffset = -300
-                }
-                try? await Task.sleep(for: .seconds(0.8))
-                withAnimation(.spring(response: 0.52, dampingFraction: 0.84)) {
-                    slideOffset = 0
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func flyoutRow(icon: String, label: String, tint: Color? = nil) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: icon)
-                .font(.system(size: 18))
-                .foregroundStyle(tint ?? .primary)
-                .frame(width: 24, alignment: .center)
-            Text(label).font(.body).foregroundStyle(tint ?? .primary)
-            Spacer()
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
-    }
-
-    private var menuDivider: some View {
-        Divider().padding(.horizontal, 20).padding(.vertical, 3)
-    }
-}
-
 // MARK: - Demo: Hero image
 
 /// Titelbild des Beispielartikels: gezeichnete Flusslandschaft am Morgen mit
 /// einem Fischotter im Wasser. Ohne Bilddatei, damit die Tour keine Fotorechte
-/// braucht und in jeder Größe scharf bleibt (Listen-Vorschau und Reader).
+/// braucht und in jeder Größe scharf bleibt.
 private struct DemoHeroImage: View {
     var body: some View {
         Canvas { ctx, size in
@@ -389,91 +215,6 @@ private struct DemoHeroImage: View {
     }
 }
 
-// MARK: - Demo: List Row with Share Swipe
-
-private struct DemoRowSwipe: View {
-    private let shareWidth: CGFloat = 72
-    private let rowHeight:  CGFloat = 74   // matches actual ArticleRowView height
-
-    @State private var animOffset: CGFloat = 0
-
-    private var safeTop: CGFloat {
-        UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .first?.windows.first(where: { $0.isKeyWindow })?.safeAreaInsets.top ?? 44
-    }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Color.clear.frame(height: safeTop + 62)
-
-            // Leading: blue circle-pill share button (matches ArticleRowView leading swipe)
-            ZStack(alignment: .leading) {
-                VStack(spacing: 3) {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 44, height: 44)
-                        .background(Color.blue)
-                        .clipShape(Circle())
-                        .shadow(color: .black.opacity(0.18), radius: 4, x: 0, y: 2)
-                        .shadow(color: .black.opacity(0.10), radius: 1, x: 0, y: 1)
-                    Text(L("articleActions.share"))
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                }
-                .frame(width: shareWidth, height: rowHeight)
-                .tourAnchor("cardShareArea")
-
-                rowBody.offset(x: animOffset)
-            }
-            .frame(height: rowHeight)
-            .clipped()
-
-            Divider()
-            Spacer()
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.systemBackground).ignoresSafeArea())
-        // Swipe demo animation — loops: slide in → pause → slide back → pause
-        .task {
-            animOffset = 0
-            try? await Task.sleep(for: .seconds(0.5))
-            while !Task.isCancelled {
-                withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) {
-                    animOffset = shareWidth
-                }
-                try? await Task.sleep(for: .seconds(1.4))
-                withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) {
-                    animOffset = 0
-                }
-                try? await Task.sleep(for: .seconds(1.0))
-            }
-        }
-    }
-
-    private var rowBody: some View {
-        HStack(spacing: 12) {
-            // Thumbnail — 72×54 matching ArticleRowView
-            DemoHeroImage()
-                .frame(width: 72, height: 54)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(L("onboarding.demo.sampleArticle.title"))
-                    .font(.body.weight(.semibold))
-                    .lineLimit(2)
-                Text(L("onboarding.demo.sampleArticle.meta"))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-        }
-        .padding(.leading, 16)
-        .padding(.vertical, 10)
-        .background(Color(.systemBackground))
-    }
-}
-
 // MARK: - Demo: Reader menu (used inside DemoReaderView)
 
 /// Das aufgeklappte „…“-Menü über dem Dock, wie im Reader.
@@ -492,11 +233,8 @@ private struct DemoReaderMenu: View {
                 row(icon: "speaker.wave.2", label: L("articleReader.sideMenu.startReadAloud"))
                 row(icon: "scroll",         label: L("articleReader.handsFree.start"))
                 row(icon: "tag",            label: L("articleReader.sideMenu.editTags"))
-                    .tourAnchor("menuTags")
                 row(icon: "bell",           label: L("articleReader.sideMenu.setReminder"))
-                    .tourAnchor("menuReminders")
                 row(icon: "textformat.size", label: L("articleReader.topMenu.appearance"))
-                    .tourAnchor("menuAppearance")
                 Divider().padding(.horizontal, 18).padding(.vertical, 2)
                 row(icon: "trash",          label: L("common.delete"), tint: .red)
             }
@@ -525,17 +263,11 @@ private struct DemoReaderMenu: View {
     }
 }
 
-// MARK: - Demo: Reader (phases .reader and .highlights)
+// MARK: - Demo: Reader (phase .reader)
 
 private struct DemoReaderView: View {
-    let showHighlights: Bool
-    var showMenu: Bool = true
-
     /// Dieselbe Akzentfarbe wie im Reader: Kopffläche und Tonstufen.
     @AppStorage("merlin_accent_progress_color") private var accentColorHex: String = "#FF3B30"
-
-    /// Spiegelt `HighlightToolbarView.colors` im Reader.
-    private let highlightColors = ["#fde68a", "#bbf7d0", "#bfdbfe", "#fbcfe8", "#fed7aa"]
 
     /// Tonstufen Akzent → Hintergrund wie `ArticleReaderView.accentSteps`.
     private let accentSteps: [(height: CGFloat, amount: Double)] =
@@ -576,34 +308,20 @@ private struct DemoReaderView: View {
     var body: some View {
         ZStack(alignment: .trailing) {
             // Article content (non-scrollable for predictable spotlight positions)
-            Group {
-                if showHighlights {
-                    highlightScene
-                } else {
-                    VStack(alignment: .leading, spacing: 0) {
-                        articleHeader
-                        Text(L("onboarding.demo.sampleArticle.body"))
-                            .font(.body).lineSpacing(4)
-                            .padding(.horizontal, 20)
-                            // Der Text weicht, nicht der Kopf: er wird unten abgeschnitten.
-                            .layoutPriority(-1)
-                        Spacer(minLength: 0)
-                    }
-                }
+            VStack(alignment: .leading, spacing: 0) {
+                articleHeader
+                Text(L("onboarding.demo.sampleArticle.body"))
+                    .font(.body).lineSpacing(4)
+                    .padding(.horizontal, 20)
+                    // Der Text weicht, nicht der Kopf: er wird unten abgeschnitten.
+                    .layoutPriority(-1)
+                Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(Color(.systemBackground))
 
             // Untere Leiste wie `ArticleReaderView.bottomBar`.
-            if !showHighlights {
-                demoBottomBar
-            }
-
-            // Lesemenü in der Reader-Phase; fehlt, wenn showMenu false ist
-            // (es liegt dann über dem Dimmer oder die untere Leiste ist dran).
-            if showMenu && !showHighlights {
-                DemoReaderMenu()
-            }
+            demoBottomBar
         }
         .ignoresSafeArea()
     }
@@ -672,97 +390,18 @@ private struct DemoReaderView: View {
         let icons = ["chevron.left", "archivebox.fill", "square.and.arrow.up", "ellipsis"]
         return HStack(spacing: 0) {
             ForEach(icons.indices, id: \.self) { i in
-                let icon = Image(systemName: icons[i])
+                Image(systemName: icons[i])
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(onAccent)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if icons[i] == "square.and.arrow.up" {
-                    icon.tourAnchor("dockShare")
-                } else {
-                    icon
-                }
             }
         }
         .padding(.horizontal, 8)
         .frame(height: 58)
         .background(accent.opacity(0.97), in: Capsule())
-        .tourAnchor("readerBottomBar")
         .padding(.horizontal, 20)
         .padding(.bottom, max(safeBottom - 10, 12))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-    }
-
-    private var highlightedSampleText: AttributedString {
-        var str = AttributedString(L("onboarding.demo.sampleHighlight"))
-        if let range = str.range(of: L("onboarding.demo.sampleHighlightPhrase")) {
-            str[range].backgroundColor = UIColor(Color(hexString: highlightColors[0]) ?? .yellow)
-        }
-        return str
-    }
-
-    // Mitten im Artikel gescrollt: Text mit gelber Markierung, darüber die
-    // Leiste am oberen Bildschirmrand wie `HighlightToolbarView` (die Auswahl
-    // liegt in der unteren Hälfte, deshalb dockt sie oben an).
-    private var highlightScene: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            highlightToolbar
-                .tourAnchor("highlightToolbar")
-
-            VStack(alignment: .leading, spacing: 16) {
-                Text(L("onboarding.demo.sampleArticle.body"))
-                    .lineLimit(4)
-                    .foregroundStyle(.secondary)
-                Text(highlightedSampleText)
-            }
-            .font(.body)
-            .lineSpacing(4)
-            .padding(.horizontal, 20)
-            .padding(.top, 28)
-
-            Spacer(minLength: 0)
-        }
-    }
-
-    private var highlightToolbar: some View {
-        let diameter: CGFloat = 40
-        return VStack(spacing: 10) {
-            Text(L("articleReader.highlightToolbar.title"))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            HStack(spacing: 14) {
-                ForEach(highlightColors, id: \.self) { hex in
-                    Circle()
-                        .fill(Color(hexString: hex) ?? .yellow)
-                        .frame(width: diameter, height: diameter)
-                        .overlay(Circle().stroke(.white.opacity(0.35), lineWidth: 2.5))
-                }
-                Rectangle()
-                    .fill(Color(.separator))
-                    .frame(width: 1, height: diameter * 0.625)
-                toolbarButton(icon: "text.bubble", tint: .primary, diameter: diameter)
-                toolbarButton(icon: "xmark", tint: .red, diameter: diameter)
-            }
-            .padding(.horizontal, 16)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, safeTop + 14)
-        .padding(.bottom, 18)
-        .background(
-            Color(.systemBackground)
-                .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
-        )
-    }
-
-    private func toolbarButton(icon: String, tint: Color, diameter: CGFloat) -> some View {
-        Circle()
-            .fill(Color(.systemGray5))
-            .frame(width: diameter, height: diameter)
-            .overlay(
-                Image(systemName: icon)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(tint)
-            )
     }
 }
 
@@ -805,47 +444,6 @@ private struct FallbackTourButton: View {
     }
 }
 
-// MARK: - Accent color picker
-
-/// `UIColorPickerViewController` als Popover-Inhalt: Titel frei wählbar,
-/// ohne Deckkraft, meldet jede Änderung sofort.
-private struct AccentColorPickerSheet: UIViewControllerRepresentable {
-    let title: String
-    let color: UIColor
-    let onChange: (UIColor) -> Void
-    let onDone: () -> Void
-
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-    func makeUIViewController(context: Context) -> UIColorPickerViewController {
-        let picker = UIColorPickerViewController()
-        picker.title = title
-        picker.supportsAlpha = false
-        picker.selectedColor = color
-        picker.delegate = context.coordinator
-        return picker
-    }
-
-    func updateUIViewController(_ picker: UIColorPickerViewController, context: Context) {
-        context.coordinator.parent = self
-    }
-
-    @MainActor
-    final class Coordinator: NSObject, UIColorPickerViewControllerDelegate {
-        var parent: AccentColorPickerSheet
-        init(_ parent: AccentColorPickerSheet) { self.parent = parent }
-
-        func colorPickerViewController(_ viewController: UIColorPickerViewController,
-                                       didSelect color: UIColor, continuously: Bool) {
-            parent.onChange(color)
-        }
-
-        func colorPickerViewControllerDidFinish(_ viewController: UIColorPickerViewController) {
-            parent.onDone()
-        }
-    }
-}
-
 // MARK: - Main Tour View
 
 struct OnboardingTourView: View {
@@ -854,38 +452,17 @@ struct OnboardingTourView: View {
     @State private var stepIndex = 0
     @State private var anchors: [String: CGRect] = [:]
     @State private var plusButtonFrame: CGRect? = nil
-    @State private var shakeAngle: Double = 0
-    @AppStorage("merlinIsCardView") private var isCardView: Bool = true
     @AppStorage("merlin_developer_mode") private var developerMode: Bool = false
-    /// Dieselbe Einstellung wie „Akzentfarbe“ im Erscheinungsbild des Lesemenüs.
+    /// Nur zum Einfärben von Knöpfen.
     @AppStorage("merlin_accent_progress_color") private var accentColorHex: String = "#FF3B30"
-    @State private var initialAccentColorHex: String? = nil
-    /// Beim Öffnen festgehalten, damit sich die Schrittzahl während der Tour
-    /// nicht verschiebt, wenn die Server-Einstellungen später eintreffen.
-    @State private var showRetentionStep: Bool? = nil
-    /// Farbwähler für eine eigene Akzentfarbe (Popover über der Karte).
-    @State private var showAccentColorPicker = false
-    private let genios = GeniosLibraryStore.shared
-    @State private var showGeniosPicker = false
     @Environment(\.colorScheme) private var colorScheme
 
     /// Dim opacity: lighter in dark mode so the spotlight cutout stays visible
     /// against an already-dark background.
     private var dimOpacity: Double { colorScheme == .dark ? 0.55 : 0.72 }
 
-    private var tourSteps: [TourStep] {
-        makeTourSteps(retentionBody: RetentionStore.shared.summaryText,
-                      isCardView: isCardView,
-                      showRetention: showRetentionStep ?? retentionStepAvailable,
-                      showGenios: !genios.libraries.isEmpty)
-    }
+    private var tourSteps: [TourStep] { makeTourSteps() }
 
-    /// Löschfrist-Schritt nur, wenn der Server eine Frist kennt oder es Nextcloud
-    /// ist (deren Einstellungen kommen evtl. erst nach dem Start der Tour);
-    /// der merlin-standalone-server hat keine Löschfrist.
-    private var retentionStepAvailable: Bool {
-        RetentionStore.shared.isSupported || CredentialsStore.shared.supportsNextcloudOnlyFeatures
-    }
     /// Index auf die vorhandenen Schritte begrenzt (Absturzschutz, falls sich
     /// die Schrittliste während der Tour ändert).
     private var currentIndex: Int { min(stepIndex, tourSteps.count - 1) }
@@ -908,15 +485,8 @@ struct OnboardingTourView: View {
                 // Layer 2 – dim with optional spotlight cutout
                 dimLayer(geo: geo)
 
-                // Layer 2c – flyout panel above dim (Navigation Menu step only).
-                // Keeps the flyout unaffected by the dim while the background behind it is dimmed.
-                if step.phase == .leftFlyout, step.anchorKey == "leftFlyout" {
-                    DemoLeftFlyout(animated: true)
-                        .allowsHitTesting(false)
-                }
-
-                // Layer 2d – reader menu above dim (Reader Menu step only).
-                if step.phase == .reader, step.anchorKey == "readerMenu" {
+                // Layer 2c – reader menu above dim (Reader Menu step only).
+                if step.anchorKey == "readerMenu" {
                     DemoReaderMenu()
                         .allowsHitTesting(false)
                 }
@@ -954,45 +524,7 @@ struct OnboardingTourView: View {
                     .position(x: geo.size.width / 2, y: geo.size.height / 2)
                 }
 
-                // Layer 3a – shake icon, centered on screen (Shake to Undo step only)
-                if step.systemImage == "arrow.uturn.backward" {
-                    ZStack {
-                        if developerMode {
-                            RoundedRectangle(cornerRadius: 8)
-                                .strokeBorder(Color.red, lineWidth: 2)
-                                .background(Color.red.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
-                                .frame(width: 160, height: 160)
-                        }
-                        Image(systemName: "iphone.gen2.motion")
-                            .font(.system(size: 144, weight: .thin))
-                            .foregroundStyle(.white.opacity(0.92))
-                            .shadow(color: .black.opacity(0.35), radius: 20, y: 6)
-                            .rotationEffect(.degrees(shakeAngle))
-                            .animation(
-                                .easeInOut(duration: 0.1)
-                                .repeatForever(autoreverses: true),
-                                value: shakeAngle
-                            )
-                    }
-                    .overlay(alignment: .bottom) {
-                        if developerMode {
-                            Text("SF: iphone.gen2.motion")
-                                .font(.system(size: 9, weight: .semibold).monospacedDigit())
-                                .foregroundStyle(.red)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 2)
-                                .background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 4))
-                                .offset(y: 22)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-                    .ignoresSafeArea()
-                    .zIndex(99)
-                    .onAppear { shakeAngle = 14 }
-                    .onDisappear { shakeAngle = 0 }
-                }
-
-                // Layer 3b – step card (always on top). Unten, außer wenn das
+                // Layer 3 – step card (always on top). Unten, außer wenn das
                 // Hervorgehobene unten liegt. Die Karte ist so hoch wie ihr
                 // Inhalt; reicht der Platz nicht (Querformat, große Schrift),
                 // scrollt der Text (siehe `stepCard`).
@@ -1014,23 +546,14 @@ struct OnboardingTourView: View {
         .accessibilityAddTraits(.isModal)
         .onPreferenceChange(TourAnchorKey.self) { anchors = $0 }
         .onAppear {
-            if showRetentionStep == nil { showRetentionStep = retentionStepAvailable }
             refreshPlusButton()
+            // Der erste Schritt hebt „+“ hervor: dessen Rahmen steht evtl.
+            // erst nach dem ersten Layout fest.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { refreshPlusButton() }
         }
         .onChange(of: stepIndex) { _, _ in
             if step.anchorKey == "plusButton" {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { refreshPlusButton() }
-            }
-        }
-        .task { await genios.refresh() }
-        .sheet(isPresented: $showGeniosPicker) {
-            NavigationStack {
-                GeniosLibraryPickerView()
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button(L("common.done")) { showGeniosPicker = false }
-                        }
-                    }
             }
         }
     }
@@ -1084,27 +607,9 @@ struct OnboardingTourView: View {
         case .list:
             Color.clear  // actual app shows through
 
-        case .leftFlyout:
-            if step.anchorKey == "leftFlyout" {
-                // Flyout is rendered above the dim in a separate layer; show only background here.
-                Color(.systemGroupedBackground).ignoresSafeArea()
-            } else {
-                DemoLeftFlyout(animated: false)
-            }
-
-        case .cardSwipe:
-            DemoRowSwipe()
-
         case .reader:
-            // Lesemenü im Hintergrund, außer es liegt über dem Dimmer
-            // (Schritt Lesemenü) oder die untere Leiste ist dran.
-            DemoReaderView(showHighlights: false,
-                           showMenu: step.anchorKey != "readerMenu"
-                               && step.anchorKey != "readerBottomBar"
-                               && step.anchorKey != "dockShare")
-
-        case .highlights:
-            DemoReaderView(showHighlights: true)
+            // Das Lesemenü liegt über dem Dimmer (siehe `body`).
+            DemoReaderView()
         }
     }
 
@@ -1112,37 +617,16 @@ struct OnboardingTourView: View {
 
     @ViewBuilder
     private func dimLayer(geo: GeometryProxy) -> some View {
-        let rect   = spotlightRect(geo: geo)
-        let radius = spotlightRadius
-
-        switch step.phase {
-        case .reader, .highlights:
-            if step.anchorKey == "readerMenu" {
-                // Full-screen dim — menu is rendered above this in the ZStack.
-                Color.black.opacity(dimOpacity).ignoresSafeArea()
-            } else if let r = rect {
-                ZStack {
-                    SpotlightMask(rect: r, radius: radius)
-                        .fill(Color.black.opacity(dimOpacity), style: FillStyle(eoFill: true))
-                        .ignoresSafeArea()
-                    spotlightRing(rect: r, radius: radius)
-                }
+        if step.anchorKey == "plusButton", let r = spotlightRect(geo: geo) {
+            ZStack {
+                SpotlightMask(rect: r, radius: spotlightRadius)
+                    .fill(Color.black.opacity(dimOpacity), style: FillStyle(eoFill: true))
+                    .ignoresSafeArea()
+                spotlightRing(rect: r, radius: spotlightRadius)
             }
-
-        default:
-            if step.anchorKey == "leftFlyout" {
-                // Full-screen dim — flyout panel is rendered above this in the ZStack.
-                Color.black.opacity(dimOpacity).ignoresSafeArea()
-            } else if let r = rect {
-                ZStack {
-                    SpotlightMask(rect: r, radius: radius)
-                        .fill(Color.black.opacity(dimOpacity), style: FillStyle(eoFill: true))
-                        .ignoresSafeArea()
-                    spotlightRing(rect: r, radius: radius)
-                }
-            } else {
-                Color.black.opacity(dimOpacity).ignoresSafeArea()
-            }
+        } else {
+            // Ganzflächig; das Lesemenü wird darüber gezeichnet.
+            Color.black.opacity(dimOpacity).ignoresSafeArea()
         }
     }
 
@@ -1168,12 +652,11 @@ struct OnboardingTourView: View {
         return anchors[key]
     }
 
-    /// Karte oben, wenn der Schritt es verlangt oder das Hervorgehobene in der
-    /// unteren Bildschirmhälfte liegt (z. B. Erinnern/Melden im Lesemenü) –
+    /// Karte oben, wenn das Hervorgehobene in der unteren Bildschirmhälfte
+    /// liegt (Lesemenü) –
     /// sonst läge die Karte darüber.
     private func cardOnTop(geo: GeometryProxy) -> Bool {
-        if step.cardOnTop { return true }
-        // Ganze Menüs (Schritte Navigations-/Lesemenü) sind bildschirmhoch.
+        // Bildschirmhohes bleibt unberücksichtigt.
         guard let rect = spotlightRect(geo: geo),
               rect.height < geo.size.height * 0.6 else { return false }
         return rect.midY > geo.size.height / 2
@@ -1228,7 +711,7 @@ struct OnboardingTourView: View {
             // Jederzeit beenden, ohne alle Schritte durchzutippen.
             if !isLast {
                 Button {
-                    finish(skipped: true)
+                    finish()
                 } label: {
                     Text(L("onboarding.buttons.skip"))
                         .font(.footnote.weight(.semibold))
@@ -1273,12 +756,12 @@ struct OnboardingTourView: View {
         }
     }
 
-    /// Symbol, Titel, Text und ggf. Farbwahl des aktuellen Schritts.
+    /// Symbol, Titel, Text und ggf. die anderen Apps des aktuellen Schritts.
     private var stepContent: some View {
         VStack(spacing: 0) {
             Image(systemName: step.systemImage)
                 .font(.system(size: 36, weight: .medium))
-                .foregroundStyle(step.showsAccentPicker ? (Color(hexString: accentColorHex) ?? .white) : .white)
+                .foregroundStyle(.white)
                 .frame(height: 46)
                 .padding(.bottom, 12)
                 .accessibilityHidden(true)
@@ -1298,16 +781,6 @@ struct OnboardingTourView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 4)
                 .padding(.bottom, 24)
-
-            if step.showsAccentPicker {
-                accentColorChooser
-                    .padding(.bottom, 24)
-            }
-
-            if step.showsGeniosChooser {
-                geniosChooser
-                    .padding(.bottom, 24)
-            }
 
             if step.showsCrossPromo {
                 crossPromoList
@@ -1373,114 +846,10 @@ struct OnboardingTourView: View {
             .fixedSize()
     }
 
-    // MARK: Library card
-
-    /// Angehakte Bibliotheken und der Weg zur Liste; die passt nicht in die Karte.
-    private var geniosChooser: some View {
-        VStack(spacing: 10) {
-            ForEach(genios.selected) { library in
-                Label(library.name, systemImage: "checkmark")
-                    .font(.footnote)
-                    .foregroundStyle(.white.opacity(0.9))
-            }
-            Button {
-                showGeniosPicker = true
-            } label: {
-                crossPromoActionLabel(L("onboarding.genios.choose"))
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
-    // MARK: Accent color
-
-    private var accentColorChooser: some View {
-        HStack(spacing: 10) {
-            ForEach(accentColorPresets, id: \.self) { hex in
-                let selected = accentColorHex.uppercased() == hex
-                Button {
-                    setAccentColor(hex)
-                } label: {
-                    Circle()
-                        .fill(Color(hexString: hex) ?? .red)
-                        .frame(width: 32, height: 32)
-                        .overlay(Circle().strokeBorder(Color.white, lineWidth: selected ? 3 : 0))
-                        .overlay(Circle().strokeBorder(Color(white: 0.11), lineWidth: selected ? 1.5 : 0)
-                            .padding(3))
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-
-            // Eigener Farbwähler als Popover über der Karte; der SwiftUI-
-            // ColorPicker öffnet ein Sheet von unten, das die Karte verdeckt
-            // und dessen Farbfeld am unteren Rand abgeschnitten war.
-            let isCustom = !accentColorPresets.contains(accentColorHex.uppercased())
-            Button {
-                showAccentColorPicker = true
-            } label: {
-                Circle()
-                    .fill(AngularGradient(colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red],
-                                          center: .center))
-                    .frame(width: 32, height: 32)
-                    .overlay(Circle().strokeBorder(Color.white, lineWidth: isCustom ? 3 : 0))
-                    .overlay(Circle().fill(Color(hexString: accentColorHex) ?? .red)
-                        .padding(8)
-                        .opacity(isCustom ? 1 : 0))
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(L("onboarding.accentColor.custom"))
-            .accessibilityAddTraits(isCustom ? .isSelected : [])
-            .popover(isPresented: $showAccentColorPicker, arrowEdge: .bottom) {
-                AccentColorPickerSheet(
-                    title: L("onboarding.accentColor.custom"),
-                    color: UIColor(Color(hexString: accentColorHex) ?? .red),
-                    onChange: { setAccentColor(Color(uiColor: $0).hexString) },
-                    onDone: { showAccentColorPicker = false })
-                .frame(minWidth: 320, idealWidth: 360, minHeight: 400, idealHeight: 460)
-                .presentationCompactAdaptation(.popover)
-            }
-        }
-    }
-
-    private func setAccentColor(_ hex: String) {
-        if initialAccentColorHex == nil { initialAccentColorHex = accentColorHex }
-        accentColorHex = hex
-        PreferencesStore.shared.accentProgressColorHex = hex
-    }
-
-    /// Schickt eine in der Tour geänderte Akzentfarbe einmalig an den Server
-    /// (wie das Erscheinungsbild im Lesemenü), statt bei jeder Bewegung im ColorPicker.
-    private func pushAccentColorIfChanged() {
-        guard let initial = initialAccentColorHex, initial != accentColorHex else { return }
-        Task {
-            do {
-                try await MerlinAPI.shared.updateSettings(PreferencesStore.shared.toServerDict())
-            } catch {
-                if case MerlinAPIError.networkError = error {
-                    SettingsSyncQueue.shared.markDirty()
-                }
-            }
-        }
-    }
-
     // MARK: Finish
 
-    /// Beendet die Tour. Übersprungen ist der Löschfrist-Schritt ungesehen:
-    /// dann bleibt ein offener Hinweis bestehen und erscheint als Meldung.
-    private func finish(skipped: Bool = false) {
-        pushAccentColorIfChanged()
-        // Nur, wenn die Frage zu sehen war: sonst fragt die Web-Oberfläche noch.
-        if step.showsGeniosChooser {
-            Task { await genios.markAsked() }
-        }
+    private func finish() {
         UserDefaults.standard.set(true, forKey: "merlin_tour_done")
-        // Die Tour enthält den Löschfrist-Schritt: ein offener Hinweis ist damit erledigt.
-        if !skipped, showRetentionStep ?? retentionStepAvailable {
-            Task { await RetentionStore.shared.acknowledgeNotice() }
-        }
         withAnimation(.easeInOut(duration: 0.25)) { isPresented = false }
     }
 }

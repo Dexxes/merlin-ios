@@ -19,29 +19,10 @@ class ShareViewController: UIViewController {
         keychain.read(account)
     }
 
-    private func keychainWrite(_ value: String, for account: Account) {
-        keychain.write(value, for: account)
-    }
-
-    private var storedURL: String {
-        get { keychainRead(.nextcloudUrl) ?? "" }
-        set {
-            keychainWrite(
-                newValue
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-                    .replacingOccurrences(of: "/$", with: "", options: .regularExpression),
-                for: .nextcloudUrl
-            )
-        }
-    }
-    private var storedUsername: String {
-        get { keychainRead(.username) ?? "" }
-        set { keychainWrite(newValue.trimmingCharacters(in: .whitespacesAndNewlines), for: .username) }
-    }
-    private var storedPassword: String {
-        get { keychainRead(.appPassword) ?? "" }
-        set { keychainWrite(newValue.trimmingCharacters(in: .whitespacesAndNewlines), for: .appPassword) }
-    }
+    // Angemeldet wird nur in der App; die Extension liest die Zugangsdaten.
+    private var storedURL: String { keychainRead(.nextcloudUrl) ?? "" }
+    private var storedUsername: String { keychainRead(.username) ?? "" }
+    private var storedPassword: String { keychainRead(.appPassword) ?? "" }
 
     private var isConfigured: Bool {
         !storedURL.isEmpty && !storedUsername.isEmpty && !storedPassword.isEmpty
@@ -401,27 +382,11 @@ class ShareViewController: UIViewController {
     private var pendingFiles: [SharedFile] = []
     private var isDone = false
 
-    // MARK: – Settings UI
+    // MARK: – Ohne Anmeldung
 
-    private lazy var settingsStack: UIStackView = {
-        let stack = UIStackView(arrangedSubviews: [
-            makeField(urlField,      placeholder: L("share.settings.urlPlaceholder"), keyboard: .URL),
-            makeField(usernameField, placeholder: L("share.settings.usernamePlaceholder")),
-            makeField(passwordField, placeholder: L("share.settings.passwordPlaceholder"), secure: true),
-        ])
-        stack.axis = .vertical
-        stack.spacing = 10
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        return stack
-    }()
-
-    private let urlField      = UITextField()
-    private let usernameField = UITextField()
-    private let passwordField = UITextField()
-
-    private let saveButton: UIButton = {
+    private let closeButton: UIButton = {
         var config = UIButton.Configuration.filled()
-        config.title = L("share.settings.saveButton")
+        config.title = L("common.close")
         config.cornerStyle = .medium
         let btn = UIButton(configuration: config)
         btn.translatesAutoresizingMaskIntoConstraints = false
@@ -431,7 +396,7 @@ class ShareViewController: UIViewController {
 
     // MARK: – Footer (save button, always visible)
 
-    /// Holds the save button of the staging or settings screen below the
+    /// Holds the save button of the staging screen (or the close button) below the
     /// scrolling content, so it stays visible when the content scrolls
     /// (landscape, keyboard). Collapsed to zero height in the other modes.
     private let footerView: UIView = {
@@ -457,7 +422,7 @@ class ShareViewController: UIViewController {
     private func setFooter(_ button: UIButton?) {
         footerButton = button
         confirmSaveButton.isHidden = button !== confirmSaveButton
-        saveButton.isHidden = button !== saveButton
+        closeButton.isHidden = button !== closeButton
         updateFooterLayout()
     }
 
@@ -577,7 +542,8 @@ class ShareViewController: UIViewController {
             showExtractingMode()
             extractContent()
         } else {
-            showSettingsMode()
+            showExtractingMode()
+            rememberForLater()
         }
     }
 
@@ -630,7 +596,7 @@ class ShareViewController: UIViewController {
     /// Keeps the focused text field visible when the sheet got too short for
     /// its content (landscape with keyboard).
     private func scrollFirstResponderIntoView() {
-        guard let field = [urlField, usernameField, passwordField, tagsField].first(where: \.isFirstResponder)
+        guard let field = [tagsField].first(where: \.isFirstResponder)
         else { return }
         let rect = field.convert(field.bounds, to: contentScrollView).insetBy(dx: 0, dy: -12)
         contentScrollView.scrollRectToVisible(rect, animated: true)
@@ -673,14 +639,11 @@ class ShareViewController: UIViewController {
         // Staging-mode views
         contentView.addSubview(stagingStack)
 
-        // Settings-mode views
-        contentView.addSubview(settingsStack)
-
-        // Save buttons, pinned below the scrolling content
+        // Buttons, pinned below the scrolling content
         containerView.addSubview(footerView)
         footerView.addSubview(confirmSaveButton)
-        footerView.addSubview(saveButton)
-        for button in [confirmSaveButton, saveButton] {
+        footerView.addSubview(closeButton)
+        for button in [confirmSaveButton, closeButton] {
             NSLayoutConstraint.activate([
                 button.leadingAnchor.constraint(equalTo: footerView.leadingAnchor, constant: 20),
                 button.trailingAnchor.constraint(equalTo: footerView.trailingAnchor, constant: -20),
@@ -753,11 +716,6 @@ class ShareViewController: UIViewController {
             progressView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 20),
             progressView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -20),
 
-            // Settings mode
-            settingsStack.topAnchor.constraint(equalTo: iconView.bottomAnchor, constant: 20),
-            settingsStack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 20),
-            settingsStack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -20),
-
             // Staging mode
             stagingStack.topAnchor.constraint(equalTo: iconView.bottomAnchor, constant: 20),
             stagingStack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 20),
@@ -779,7 +737,7 @@ class ShareViewController: UIViewController {
         // Show loading placeholder until tags arrive
         tagChipsStack.addArrangedSubview(tagsLoadingLabel)
 
-        saveButton.addTarget(self, action: #selector(saveCredentials), for: .touchUpInside)
+        closeButton.addTarget(self, action: #selector(done), for: .touchUpInside)
         // Logo lange drücken: zeigt, welche Keychain-Gruppen die Extension
         // lesen kann (Fehlersuche, wenn sie den Login der App nicht findet).
         iconView.isUserInteractionEnabled = true
@@ -792,25 +750,6 @@ class ShareViewController: UIViewController {
         let tap = UITapGestureRecognizer(target: self, action: #selector(backgroundTapped))
         tap.cancelsTouchesInView = false
         view.addGestureRecognizer(tap)
-
-        // Pre-fill if values exist
-        urlField.text      = storedURL
-        usernameField.text = storedUsername
-        passwordField.text = storedPassword
-    }
-
-    private func makeField(_ field: UITextField,
-                           placeholder: String,
-                           keyboard: UIKeyboardType = .default,
-                           secure: Bool = false) -> UITextField {
-        field.placeholder         = placeholder
-        field.borderStyle         = .roundedRect
-        field.keyboardType        = keyboard
-        field.isSecureTextEntry   = secure
-        field.autocorrectionType  = .no
-        field.autocapitalizationType = .none
-        field.heightAnchor.constraint(equalToConstant: 44).isActive = true
-        return field
     }
 
     // MARK: – Mode switching
@@ -819,7 +758,6 @@ class ShareViewController: UIViewController {
     private func showExtractingMode() {
         subtitleLabel.text = L("share.extracting.subtitle")
         stagingStack.isHidden  = true
-        settingsStack.isHidden = true
         activityIndicator.isHidden = false
         statusLabel.isHidden   = false
         statusLabel.text       = ""
@@ -838,7 +776,6 @@ class ShareViewController: UIViewController {
         selectedTagIds        = []
         compressionRow.isHidden = true
         stagingStack.isHidden  = false
-        settingsStack.isHidden = true
         activityIndicator.stopAnimating()
         activityIndicator.isHidden = true
         statusLabel.isHidden   = true
@@ -882,7 +819,6 @@ class ShareViewController: UIViewController {
         tagsField.text        = ""
         selectedTagIds        = []
         stagingStack.isHidden  = false
-        settingsStack.isHidden = true
         activityIndicator.stopAnimating()
         activityIndicator.isHidden = true
         statusLabel.isHidden   = true
@@ -895,7 +831,6 @@ class ShareViewController: UIViewController {
     private func showSavingMode() {
         subtitleLabel.text = L("share.saving.subtitle")
         stagingStack.isHidden  = true
-        settingsStack.isHidden = true
         activityIndicator.isHidden = false
         statusLabel.isHidden = false
         // Clear what an earlier attempt left there (e.g. the rate-limit notice).
@@ -906,17 +841,46 @@ class ShareViewController: UIViewController {
         containerHeightConstraint?.constant = 220
     }
 
-    private func showSettingsMode() {
-        subtitleLabel.text = L("share.settings.subtitle")
-        stagingStack.isHidden  = true
-        settingsStack.isHidden = false
-        activityIndicator.isHidden = true
-        statusLabel.isHidden = true
-        setFooter(saveButton)
-        containerHeightConstraint?.constant = 340 - Self.footerReservedHeight
+    // MARK: – Ohne Anmeldung
+
+    /// Merkt einen geteilten Link in der App-Group; die App speichert ihn nach
+    /// der Anmeldung. Für Dateien und Fotos bleibt nur der Hinweis zum Anmelden.
+    private func rememberForLater() {
+        let items = extensionContext?.inputItems as? [NSExtensionItem] ?? []
+        Task {
+            if let url = await findURL(in: items),
+               let scheme = URL(string: url)?.scheme?.lowercased(), scheme == "http" || scheme == "https",
+               let defaults = PendingShare.sharedDefaults {
+                PendingShare.add(url, to: defaults)
+                showNotice(title: L("firstRun.pendingShare.title"), message: L("firstRun.pendingShare.message"))
+            } else {
+                showNotice(title: L("common.login"), message: L("firstRun.pendingShare.filesMessage"))
+            }
+        }
     }
 
-    // MARK: – Settings actions
+    private func showNotice(title: String, message: String) {
+        activityIndicator.stopAnimating()
+        activityIndicator.isHidden = true
+        subtitleLabel.text = title
+        statusLabel.isHidden = false
+        statusLabel.text = message
+        setFooter(closeButton)
+        fitStatusText(minimumHeight: 180)
+    }
+
+    /// Grows the sheet so the whole message fits: the label starts 120 pt
+    /// below the top (header + spinner slot, see setupUI).
+    private func fitStatusText(minimumHeight: CGFloat) {
+        let width = max(0, containerView.bounds.width - 40)
+        let textHeight = statusLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        let needed = 120 + ceil(textHeight) + 20 + view.safeAreaInsets.bottom
+        let maxHeight = view.bounds.height - view.safeAreaInsets.top
+        containerHeightConstraint?.constant = max(minimumHeight, min(needed, maxHeight))
+        UIView.animate(withDuration: 0.2) { self.view.layoutIfNeeded() }
+    }
+
+    // MARK: – Diagnose
 
     @objc private func showKeychainDiagnostics(_ gesture: UILongPressGestureRecognizer) {
         guard gesture.state == .began, presentedViewController == nil else { return }
@@ -927,32 +891,6 @@ class ShareViewController: UIViewController {
         })
         alert.addAction(UIAlertAction(title: L("common.ok"), style: .cancel))
         present(alert, animated: true)
-    }
-
-    @objc private func saveCredentials() {
-        let url  = urlField.text ?? ""
-        let user = usernameField.text ?? ""
-        let pass = passwordField.text ?? ""
-
-        guard !url.isEmpty, !user.isEmpty, !pass.isEmpty else {
-            let alert = UIAlertController(title: L("share.settings.missingFieldsTitle"),
-                                          message: L("share.settings.missingFieldsMessage"),
-                                          preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: L("common.ok"), style: .default))
-            present(alert, animated: true)
-            return
-        }
-
-        storedURL      = url
-        storedUsername = user
-        storedPassword = pass
-
-        urlField.resignFirstResponder()
-        usernameField.resignFirstResponder()
-        passwordField.resignFirstResponder()
-
-        showExtractingMode()
-        extractContent()
     }
 
     // MARK: – URL extraction
@@ -1606,7 +1544,6 @@ class ShareViewController: UIViewController {
         activityIndicator.isHidden = true
         progressView.isHidden = true
         stagingStack.isHidden  = true
-        settingsStack.isHidden = true
         iconView.image     = UIImage(systemName: "xmark.circle.fill")
         iconView.tintColor = .systemRed
         subtitleLabel.text = L("share.result.errorTitle")
@@ -1614,15 +1551,7 @@ class ShareViewController: UIViewController {
         statusLabel.text   = message + "\n\n" + L("share.result.tapToClose")
         isShowingError = true
         setFooter(nil)
-
-        // Grow the sheet so the whole message fits: the label starts 120 pt
-        // below the top (header + spinner slot, see setupUI).
-        let width = max(0, containerView.bounds.width - 40)
-        let textHeight = statusLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
-        let needed = 120 + ceil(textHeight) + 20 + view.safeAreaInsets.bottom
-        let maxHeight = view.bounds.height - view.safeAreaInsets.top
-        containerHeightConstraint?.constant = max(220, min(needed, maxHeight))
-        UIView.animate(withDuration: 0.2) { self.view.layoutIfNeeded() }
+        fitStatusText(minimumHeight: 220)
 
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.errorAutoCloseDelay) { [weak self] in
             self?.done()
