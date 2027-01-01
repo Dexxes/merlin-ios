@@ -301,25 +301,54 @@ struct ReadingSettingsPage: View {
         }
     }
 
+    // Die Bindungen stehen einzeln, damit der Type-Checker die Section schafft.
+
+    private var themeBinding: Binding<ReaderTheme> {
+        Binding(
+            get: { theme },
+            set: { theme = $0; PreferencesStore.shared.readerTheme = $0; SettingsSync.push() }
+        )
+    }
+
+    /// Keine Voreinstellung markiert, solange eine installierte Schrift gilt.
+    private var fontBinding: Binding<ReaderFont?> {
+        Binding(
+            get: { customFont == nil ? readerFont : nil },
+            set: { new in
+                guard let new else { return }
+                readerFont = new
+                customFont = nil
+                PreferencesStore.shared.readerFont = new
+                PreferencesStore.shared.readerCustomFontFamily = nil
+                SettingsSync.push()
+            }
+        )
+    }
+
+    private var fontSizeBinding: Binding<Int> {
+        Binding(
+            get: { fontSize },
+            set: { fontSize = $0; PreferencesStore.shared.readerFontSize = $0; SettingsSync.push() }
+        )
+    }
+
+    private var lineHeightBinding: Binding<Double> {
+        Binding(
+            get: { lineHeight },
+            set: { new in
+                lineHeight = (new * 10).rounded() / 10
+                PreferencesStore.shared.lineHeight = lineHeight
+                SettingsSync.push()
+            }
+        )
+    }
+
     private var appearanceSection: some View {
         Section {
-            segmented(L("articleReader.appearance.theme"), selection: Binding(
-                get: { theme },
-                set: { theme = $0; PreferencesStore.shared.readerTheme = $0; SettingsSync.push() }
-            ), values: ReaderTheme.allCases) { $0.label }
-
-            // Keine Voreinstellung markiert, solange eine installierte Schrift gilt.
-            segmented(L("articleReader.appearance.font"), selection: Binding<ReaderFont?>(
-                get: { customFont == nil ? readerFont : nil },
-                set: { new in
-                    guard let new else { return }
-                    readerFont = new
-                    customFont = nil
-                    PreferencesStore.shared.readerFont = new
-                    PreferencesStore.shared.readerCustomFontFamily = nil
-                    SettingsSync.push()
-                }
-            ), values: ReaderFont.allCases.map { Optional($0) }) { $0?.label ?? "" }
+            segmented(L("articleReader.appearance.theme"), selection: themeBinding,
+                      values: ReaderTheme.allCases) { $0.label }
+            segmented(L("articleReader.appearance.font"), selection: fontBinding,
+                      values: ReaderFont.allCases.map { Optional($0) }) { $0?.label ?? "" }
 
             Button {
                 showFontPicker = true
@@ -330,19 +359,10 @@ struct ReadingSettingsPage: View {
             }
             .foregroundStyle(.primary)
 
-            segmented(L("articleReader.appearance.fontSize"), selection: Binding(
-                get: { fontSize },
-                set: { fontSize = $0; PreferencesStore.shared.readerFontSize = $0; SettingsSync.push() }
-            ), values: fontSizes) { "\($0)" }
+            segmented(L("articleReader.appearance.fontSize"), selection: fontSizeBinding,
+                      values: fontSizes) { "\($0)" }
 
-            Stepper(value: Binding(
-                get: { lineHeight },
-                set: { new in
-                    lineHeight = (new * 10).rounded() / 10
-                    PreferencesStore.shared.lineHeight = lineHeight
-                    SettingsSync.push()
-                }
-            ), in: 1.2...2.0, step: 0.1) {
+            Stepper(value: lineHeightBinding, in: 1.2...2.0, step: 0.1) {
                 LabeledContent(L("articleReader.appearance.lineSpacing")) {
                     Text(lineHeight, format: .number.precision(.fractionLength(1)))
                 }
